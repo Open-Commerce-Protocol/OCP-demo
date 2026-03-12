@@ -1,6 +1,5 @@
 import { query } from '@anthropic-ai/claude-agent-sdk'
 import type WebSocket from 'ws'
-import { getConfig } from '../config/user.js'
 import { browserMcpServer } from './tools.js'
 
 const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购物的 AI Agent。
@@ -29,15 +28,10 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 请用中文与用户沟通，操作步骤要清晰简洁。`
 
 export async function runAgent(task: string, ws: WebSocket): Promise<void> {
-  const config = getConfig()
-
-  // 通过环境变量传入 API key
-  const env: Record<string, string> = {
-    ...Object.fromEntries(
-      Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
-    ),
-    ANTHROPIC_API_KEY: config.anthropic_api_key,
-  }
+  // loadConfig() 已将 config.env 注入 process.env，直接透传给 SDK
+  const env: Record<string, string> = Object.fromEntries(
+    Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
+  )
 
   try {
     for await (const event of query({

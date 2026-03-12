@@ -16,7 +16,7 @@ export type SmtpConfig = {
 }
 
 export type AgentCartConfig = {
-  anthropic_api_key: string
+  env?: Record<string, string>
   email: string
   email_provider: 'resend' | 'smtp'
   resend_api_key?: string
@@ -34,9 +34,18 @@ export function loadConfig(): AgentCartConfig {
   }
   const raw = fs.readFileSync(CONFIG_FILE, 'utf-8')
   const config = JSON.parse(raw) as AgentCartConfig
-  if (!config.anthropic_api_key) {
+
+  // 将 env 块注入 process.env，使其全局生效（包括 SDK 内部读取）
+  if (config.env) {
+    for (const [key, value] of Object.entries(config.env)) {
+      process.env[key] = value
+    }
+  }
+
+  if (!process.env.ANTHROPIC_API_KEY && !process.env.ANTHROPIC_AUTH_TOKEN) {
     throw new ApiKeyMissingError()
   }
+
   return config
 }
 
