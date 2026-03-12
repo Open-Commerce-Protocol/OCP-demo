@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { loadConfig } from './config/user.js'
 import { EmailConfigMissingError, ChromeNotFoundError, ApiKeyMissingError } from './errors.js'
-import { ensureChrome } from './browser/chrome.js'
+import { ensureChrome, isWsl } from './browser/chrome.js'
 import { disconnectAll } from './browser/session.js'
 import { createServer } from './server/http.js'
 import type { FastifyInstance } from 'fastify'
@@ -45,7 +45,11 @@ async function bootstrap() {
     if (err instanceof ChromeNotFoundError) {
       console.error(red('✗ Chrome not found'))
       console.error(yellow('  Please start Chrome with:'))
-      console.error(yellow('  chrome.exe --remote-debugging-port=9222'))
+      if (isWsl()) {
+        console.error(yellow('  chrome.exe --remote-debugging-address=0.0.0.0 --remote-debugging-port=9222'))
+      } else {
+        console.error(yellow('  chrome.exe --remote-debugging-port=9222'))
+      }
       process.exit(1)
     }
     throw err

@@ -4,11 +4,35 @@ import path from 'node:path'
 import { AGENTCART_HOME, getConfig } from '../config/user.js'
 import { ChromeNotFoundError } from '../errors.js'
 
-const CDP_URL = 'http://127.0.0.1:9222'
 const POLL_MS = 200
 const READY_TIMEOUT_MS = 15_000
 
-export async function isChromeReachable(url = CDP_URL, timeoutMs = 1000): Promise<boolean> {
+// 检测是否在 WSL2 中运行
+export function isWsl(): boolean {
+  try {
+    return process.platform === 'linux' &&
+      fs.readFileSync('/proc/version', 'utf8').toLowerCase().includes('microsoft')
+  } catch { return false }
+}
+
+// 从 /etc/resolv.conf 获取 Windows 宿主机 IP
+export function getWindowsHostIp(): string | null {
+  try {
+    const resolv = fs.readFileSync('/etc/resolv.conf', 'utf8')
+    return resolv.match(/nameserver\s+(\d+\.\d+\.\d+\.\d+)/)?.[1] ?? null
+  } catch { return null }
+}
+
+// 获取正确的 CDP base URL（WSL 下用宿主 IP，否则用 127.0.0.1）
+export function getCdpBaseUrl(port = 9222): string {
+  if (isWsl()) {
+    const ip = getWindowsHostIp()
+    if (ip) return `http://${ip}:${port}`
+  }
+  return `http://127.0.0.1:${port}`
+}
+
+export async function isChromeReachable(url = getCdpBaseUrl(), timeoutMs = 1000): Promise<boolean> {
   const ctrl = new AbortController()
   const timer = setTimeout(() => ctrl.abort(), timeoutMs)
   try {
@@ -63,8 +87,11 @@ export function findChromeExecutable(): string | null {
 
 export async function ensureChrome(): Promise<void> {
   // 已可达 → 直接返回
-  if (await isChromeReachable()) {
-    console.log('\x1b[32m✓\x1b[0m Chrome already reachable on 127.0.0.1:9222')
+  const config0 = (() => { try { return getConfig() } catch { return null } })()
+  const cdpPort0 = config0?.cdp_port ?? 9222
+  const cdpUrl0 = getCdpBaseUrl(cdpPort0)
+  if (await isChromeReachable(cdpUrl0)) {
+    console.log(`\x1b[32m✓\x1b[0m Chrome already reachable on ${cdpUrl0.replace('http://', '')}`)
     return
   }
 
@@ -82,6 +109,7 @@ export async function ensureChrome(): Promise<void> {
 
   const args = [
     `--remote-debugging-port=${cdpPort}`,
+    '--remote-debugging-address=0.0.0.0',
     `--user-data-dir=${userDataDir}`,
     '--no-first-run',
     '--no-default-browser-check',
@@ -99,10 +127,11 @@ export async function ensureChrome(): Promise<void> {
   spawn(exe, args, { stdio: 'ignore', detached: true }).unref()
 
   // 轮询等待 CDP 就绪
+  const cdpUrl = getCdpBaseUrl(cdpPort)
   const deadline = Date.now() + READY_TIMEOUT_MS
   while (Date.now() < deadline) {
     await new Promise((r) => setTimeout(r, POLL_MS))
-    if (await isChromeReachable()) {
+    if (await isChromeReachable(cdpUrl)) {
       console.log('\x1b[32m✓\x1b[0m Chrome launched and ready')
       return
     }

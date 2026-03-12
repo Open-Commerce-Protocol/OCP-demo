@@ -1,5 +1,6 @@
 import { chromium, type Browser, type Page } from 'playwright-core'
 import { getConfig } from '../config/user.js'
+import { getCdpBaseUrl } from './chrome.js'
 
 let cachedBrowser: Browser | null = null
 
@@ -10,7 +11,7 @@ function getCdpUrl(): string {
   } catch {
     // config not loaded yet, use default
   }
-  return `http://127.0.0.1:${port}`
+  return getCdpBaseUrl(port)
 }
 
 export async function connectBrowser(): Promise<Browser> {
