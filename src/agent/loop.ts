@@ -1,0 +1,101 @@
+import { query } from '@anthropic-ai/claude-agent-sdk'
+import type { WebSocket } from '@fastify/websocket'
+import { getConfig } from '../config/user.js'
+import { browserMcpServer } from './tools.js'
+
+const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购物的 AI Agent。
+
+你的能力：
+- 使用 navigate 工具浏览网站
+- 使用 snapshot 工具查看页面内容和可交互元素
+- 使用 click 工具点击按钮、链接等元素
+- 使用 type 工具在输入框中输入文字
+- 使用 request_payment_confirmation 工具在支付前请求用户确认
+
+安全规则（必须遵守）：
+1. 只能访问用户白名单中允许的网站域名（以及 localhost）
+2. 在执行任何购买/支付操作前，必须先调用 request_payment_confirmation
+3. 不得绕过支付确认步骤
+4. 如果用户取消支付，立即停止购买流程
+
+工作流程：
+1. 理解用户的购物任务
+2. 使用 navigate 导航到相关网站
+3. 使用 snapshot 了解页面结构
+4. 使用 click/type 完成搜索、选品等操作
+5. 在即将付款前，必须调用 request_payment_confirmation
+6. 等待用户确认后再继续
+
+请用中文与用户沟通，操作步骤要清晰简洁。`
+
+export async function runAgent(task: string, ws: WebSocket): Promise<void> {
+  const config = getConfig()
+
+  // 通过环境变量传入 API key
+  const env: Record<string, string> = {
+    ...Object.fromEntries(
+      Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
+    ),
+    ANTHROPIC_API_KEY: config.anthropic_api_key,
+  }
+
+  try {
+    for await (const event of query({
+      prompt: task,
+      options: {
+        model: 'claude-opus-4-6',
+        systemPrompt: SYSTEM_PROMPT,
+        // 只允许我们的 MCP 工具，禁用 Claude Code 内置工具
+        tools: [],
+        allowedTools: [
+          'mcp__browser__navigate',
+          'mcp__browser__click',
+          'mcp__browser__type',
+          'mcp__browser__snapshot',
+          'mcp__browser__request_payment_confirmation',
+        ],
+        mcpServers: {
+          browser: browserMcpServer,
+        },
+        env,
+        persistSession: false,
+        maxTurns: 50,
+      },
+    })) {
+      if (event.type === 'assistant') {
+        // 广播助手消息（包含文字内容和工具调用）
+        const msg = event.message
+        for (const block of msg.content) {
+          if (block.type === 'text' && block.text.trim()) {
+            ws.send(JSON.stringify({ type: 'agent_message', content: block.text }))
+          } else if (block.type === 'tool_use') {
+            ws.send(JSON.stringify({
+              type: 'tool_use',
+              name: block.name,
+              input: block.input,
+            }))
+          }
+        }
+      }
+
+      if (event.type === 'result') {
+        if (event.subtype === 'success') {
+          ws.send(JSON.stringify({ type: 'agent_done', result: event.result }))
+        } else {
+          ws.send(JSON.stringify({ type: 'agent_error', message: 'Agent ended with error' }))
+        }
+        break
+      }
+
+      if (event.type === 'system' && event.subtype === 'init') {
+        // 连接初始化，不需要特殊处理
+        continue
+      }
+    }
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err)
+    if (ws.readyState === ws.OPEN) {
+      ws.send(JSON.stringify({ type: 'agent_error', message }))
+    }
+  }
+}

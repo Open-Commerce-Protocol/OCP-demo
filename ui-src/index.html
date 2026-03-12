@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="zh" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>AgentCart</title>
+  <link rel="stylesheet" href="./style.css" />
+</head>
+<body class="flex flex-col h-screen">
+  <!-- Header -->
+  <header class="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-950 shrink-0">
+    <div class="flex items-center gap-2">
+      <span class="text-green-400 text-lg font-bold">▶ AgentCart</span>
+      <span class="text-gray-500 text-xs">AI 购物助手</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <span id="ws-status" class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-500">● 未连接</span>
+    </div>
+  </header>
+
+  <!-- Messages -->
+  <main id="messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
+    <div class="msg-system">AgentCart 已启动，请输入购物任务</div>
+  </main>
+
+  <!-- OTP Card (hidden by default) -->
+  <div id="otp-card" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-gray-900 border border-gray-700 rounded-lg p-6 w-96 space-y-4">
+      <h2 class="text-green-400 font-bold text-lg">⚠ 支付确认</h2>
+      <div id="otp-order-summary" class="text-gray-300 text-sm bg-gray-800 rounded p-3 space-y-1"></div>
+      <p class="text-gray-400 text-sm">验证码已发送到您的邮箱，请输入 6 位验证码确认支付：</p>
+      <input
+        id="otp-input"
+        type="text"
+        inputmode="numeric"
+        pattern="[0-9]{6}"
+        maxlength="6"
+        placeholder="000000"
+        class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-center text-2xl tracking-widest text-white focus:outline-none focus:border-green-500"
+      />
+      <div class="flex gap-3">
+        <button
+          id="otp-confirm-btn"
+          class="flex-1 bg-green-600 hover:bg-green-500 text-white rounded py-2 font-bold transition-colors"
+        >确认支付</button>
+        <button
+          id="otp-cancel-btn"
+          class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded py-2 transition-colors"
+        >取消</button>
+      </div>
+      <p id="otp-error" class="text-red-400 text-xs hidden"></p>
+    </div>
+  </div>
+
+  <!-- Input -->
+  <footer class="px-4 py-3 border-t border-gray-800 bg-gray-950 shrink-0">
+    <div id="agent-status" class="text-xs text-gray-500 mb-2 hidden">
+      <span class="animate-pulse">● Agent 运行中...</span>
+    </div>
+    <div class="flex gap-2">
+      <input
+        id="task-input"
+        type="text"
+        placeholder="输入购物任务，例如：帮我在京东搜索 AirPods Pro"
+        class="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-green-600"
+      />
+      <button
+        id="send-btn"
+        class="bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 text-white px-4 py-2 rounded font-bold text-sm transition-colors"
+      >发送</button>
+    </div>
+  </footer>
+
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>

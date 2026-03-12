@@ -1,0 +1,62 @@
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import Fastify from 'fastify'
+import fastifyStatic from '@fastify/static'
+import fastifyWebSocket from '@fastify/websocket'
+import { getConfig } from '../config/user.js'
+import { verifyOtp } from '../payment/otp.js'
+import { setupWs, getActiveSocket } from './ws.js'
+import { runAgent } from '../agent/loop.js'
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url))
+// dist/server/server/http.js → dist/ui/
+const UI_DIR = path.resolve(__dirname, '../../ui')
+
+export async function createServer() {
+  const config = getConfig()
+  const port = config.server_port ?? 3000
+
+  const fastify = Fastify({ logger: false })
+
+  await fastify.register(fastifyWebSocket)
+
+  await fastify.register(fastifyStatic, {
+    root: UI_DIR,
+    prefix: '/',
+  })
+
+  setupWs(fastify)
+
+  fastify.post<{ Body: { task: string } }>('/chat', async (req, reply) => {
+    const { task } = req.body
+    if (!task || typeof task !== 'string') {
+      return reply.status(400).send({ error: 'task is required' })
+    }
+    const ws = getActiveSocket()
+    if (!ws) {
+      return reply.status(503).send({ error: 'No WebSocket connection' })
+    }
+    // 异步运行 agent，不等待完成
+    runAgent(task, ws).catch((err: Error) => {
+      console.error('[agent error]', err)
+    })
+    return reply.send({ ok: true })
+  })
+
+  fastify.post<{ Body: { code: string } }>('/otp/confirm', async (req, reply) => {
+    const { code } = req.body
+    if (!code || typeof code !== 'string') {
+      return reply.status(400).send({ error: 'code is required' })
+    }
+    const ok = verifyOtp(code)
+    return reply.send({ ok })
+  })
+
+  fastify.get('/', async (_req, reply) => {
+    return reply.sendFile('index.html')
+  })
+
+  await fastify.listen({ port, host: '127.0.0.1' })
+  console.log(`\x1b[32m✓\x1b[0m AgentCart server listening on http://127.0.0.1:${port}`)
+  return fastify
+}

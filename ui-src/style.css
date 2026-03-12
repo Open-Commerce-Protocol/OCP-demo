@@ -1,0 +1,31 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html, body {
+    @apply bg-gray-950 text-gray-100 font-mono;
+    height: 100%;
+  }
+  * {
+    box-sizing: border-box;
+  }
+}
+
+@layer components {
+  .msg-user {
+    @apply bg-gray-800 text-green-400 rounded px-3 py-2 self-end max-w-xl text-sm;
+  }
+  .msg-assistant {
+    @apply bg-gray-900 text-gray-200 rounded px-3 py-2 self-start max-w-xl text-sm border border-gray-700;
+  }
+  .msg-tool {
+    @apply bg-gray-900 text-yellow-400 rounded px-3 py-2 self-start max-w-xl text-xs border border-yellow-800 opacity-80;
+  }
+  .msg-error {
+    @apply bg-red-950 text-red-400 rounded px-3 py-2 self-start max-w-xl text-sm border border-red-800;
+  }
+  .msg-system {
+    @apply text-gray-500 text-xs self-center;
+  }
+}
