@@ -10,8 +10,12 @@ import { setupWs, getActiveSocket } from './ws.js'
 import { runAgent } from '../agent/loop.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-// dist/server/server/http.js → dist/ui/
-const UI_DIR = path.resolve(__dirname, '../../ui')
+// compiled: dist/server/server/http.js → ../../ui = dist/ui
+// tsx dev:  src/server/http.ts          → ../../dist/ui = dist/ui
+const inDist = __dirname.split(path.sep).includes('dist')
+const UI_DIR = inDist
+  ? path.resolve(__dirname, '../../ui')
+  : path.resolve(__dirname, '../../dist/ui')
 
 export async function createServer() {
   const config = getConfig()
