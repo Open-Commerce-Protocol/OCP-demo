@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process'
+import { spawn, execSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { AGENTCART_HOME, getConfig } from '../config/user.js'
@@ -21,6 +21,15 @@ export function getWindowsHostIp(): string | null {
     const resolv = fs.readFileSync('/etc/resolv.conf', 'utf8')
     return resolv.match(/nameserver\s+(\d+\.\d+\.\d+\.\d+)/)?.[1] ?? null
   } catch { return null }
+}
+
+// 将 Linux 路径转换为 Windows 路径（仅在 WSL 下有效）
+function toWinPath(linuxPath: string): string {
+  try {
+    return execSync(`wslpath -w "${linuxPath}"`).toString().trim()
+  } catch {
+    return linuxPath
+  }
 }
 
 // 获取正确的 CDP base URL（WSL 下用宿主 IP，否则用 127.0.0.1）
@@ -104,8 +113,10 @@ export async function ensureChrome(): Promise<void> {
 
   const config = getConfig()
   const cdpPort = config.cdp_port ?? 9222
-  const userDataDir = path.join(AGENTCART_HOME, 'chrome-profile')
-  fs.mkdirSync(userDataDir, { recursive: true })
+  const userDataDirLinux = path.join(AGENTCART_HOME, 'chrome-profile')
+  fs.mkdirSync(userDataDirLinux, { recursive: true })
+  // WSL 下 chrome.exe 是 Windows 进程，必须传 Windows 路径
+  const userDataDir = isWsl() ? toWinPath(userDataDirLinux) : userDataDirLinux
 
   const args = [
     `--remote-debugging-port=${cdpPort}`,
