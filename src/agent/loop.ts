@@ -1,5 +1,5 @@
 import { query } from '@anthropic-ai/claude-agent-sdk'
-import type { WebSocket } from '@fastify/websocket'
+import type WebSocket from 'ws'
 import { getConfig } from '../config/user.js'
 import { browserMcpServer } from './tools.js'
 

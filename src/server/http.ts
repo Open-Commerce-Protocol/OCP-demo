@@ -5,6 +5,7 @@ import fastifyStatic from '@fastify/static'
 import fastifyWebSocket from '@fastify/websocket'
 import { getConfig } from '../config/user.js'
 import { verifyOtp } from '../payment/otp.js'
+import type WebSocket from 'ws'
 import { setupWs, getActiveSocket } from './ws.js'
 import { runAgent } from '../agent/loop.js'
 
@@ -37,7 +38,7 @@ export async function createServer() {
       return reply.status(503).send({ error: 'No WebSocket connection' })
     }
     // 异步运行 agent，不等待完成
-    runAgent(task, ws).catch((err: Error) => {
+    runAgent(task, ws as WebSocket).catch((err: Error) => {
       console.error('[agent error]', err)
     })
     return reply.send({ ok: true })

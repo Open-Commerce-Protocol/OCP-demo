@@ -87,13 +87,17 @@ const snapshotTool = tool(
       let snapshotText: string
       const pageAny = page as unknown as {
         _snapshotForAI?: () => Promise<{ full: string }>
+        accessibility?: { snapshot: () => Promise<unknown> }
       }
       if (typeof pageAny._snapshotForAI === 'function') {
         const result = await pageAny._snapshotForAI()
         snapshotText = result.full
-      } else {
-        const snapshot = await page.accessibility.snapshot()
+      } else if (typeof pageAny.accessibility?.snapshot === 'function') {
+        const snapshot = await pageAny.accessibility.snapshot()
         snapshotText = JSON.stringify(snapshot, null, 2)
+      } else {
+        // 回退：获取页面文本内容
+        snapshotText = await page.evaluate(() => document.body.innerText).catch(() => '(no content)')
       }
 
       return {
