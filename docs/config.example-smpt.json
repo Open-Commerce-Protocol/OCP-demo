@@ -1,0 +1,21 @@
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-xxxx",
+    "ANTHROPIC_BASE_URL": "https://api.anthropic.com"
+  },
+  "email": "your@gmail.com",
+  "email_provider": "smtp",
+  "smtp": {
+    "host": "smtp.gmail.com",
+    "port": 587,
+    "secure": false,
+    "user": "your@gmail.com",
+    "pass": "your-app-password"
+  },
+  "allowed_domains": [
+    "amazon.com",
+    "taobao.com"
+  ],
+  "cdp_port": 9222,
+  "server_port": 3000
+}

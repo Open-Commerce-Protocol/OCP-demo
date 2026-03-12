@@ -1,0 +1,16 @@
+{
+  "env": {
+    "ANTHROPIC_API_KEY": "sk-ant-api03-xxxx",
+    "ANTHROPIC_BASE_URL": "https://api.anthropic.com"
+  },
+  "email": "your@email.com",
+  "email_provider": "resend",
+  "resend_api_key": "re_xxxx",
+  "allowed_domains": [
+    "amazon.com",
+    "taobao.com",
+    "jd.com"
+  ],
+  "server_port": 3000,
+  "cdp_port": 9222
+}
