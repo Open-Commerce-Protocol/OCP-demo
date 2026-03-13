@@ -90,16 +90,8 @@ function handleServerMessage(msg: Record<string, unknown>) {
   }
 
   if (type === 'agent_message') {
-    // msg.content is a BetaMessage object from the SDK
-    const content = msg.content as { content?: Array<{ type: string; text?: string }> }
-    if (content?.content) {
-      const text = content.content
-        .filter((c) => c.type === 'text')
-        .map((c) => c.text ?? '')
-        .join('\n')
-        .trim()
-      if (text) appendAssistant(text)
-    }
+    const content = msg.content as string
+    if (content) appendAssistant(content)
     return
   }
 

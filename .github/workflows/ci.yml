@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'ui-src/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'
@@ -17,6 +18,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'ui-src/**'
       - 'public/**'
       - 'index.html'
       - 'package.json'
