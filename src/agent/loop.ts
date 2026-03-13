@@ -2,6 +2,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID } from 'node:crypto'
 import type WebSocket from 'ws'
 import { browserMcpServer } from './tools.js'
+import { logEvent } from '../utils/logger.js'
 
 const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购物的 AI Agent。
 
@@ -68,12 +69,14 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
         for (const block of msg.content) {
           if (block.type === 'text' && block.text.trim()) {
             ws.send(JSON.stringify({ type: 'agent_message', content: block.text }))
+            logEvent('agent_message', { content: block.text })
           } else if (block.type === 'tool_use') {
             ws.send(JSON.stringify({
               type: 'tool_use',
               name: block.name,
               input: block.input,
             }))
+            logEvent('tool_use', { name: block.name, input: block.input as Record<string, unknown> })
           }
         }
       }
@@ -81,8 +84,10 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
       if (event.type === 'result') {
         if (event.subtype === 'success') {
           ws.send(JSON.stringify({ type: 'agent_done', result: event.result }))
+          logEvent('agent_done', { result: event.result as unknown as Record<string, unknown> })
         } else {
           ws.send(JSON.stringify({ type: 'agent_error', message: 'Agent ended with error' }))
+          logEvent('agent_error', { message: 'Agent ended with error' })
         }
         break
       }
@@ -94,6 +99,7 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
     }
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err)
+    logEvent('agent_error', { message })
     if (ws.readyState === ws.OPEN) {
       ws.send(JSON.stringify({ type: 'agent_error', message }))
     }

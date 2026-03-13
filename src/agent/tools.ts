@@ -6,6 +6,7 @@ import { generateOtp, registerOtpWaiter, cancelOtp } from '../payment/otp.js'
 import { sendOtpEmail } from '../payment/mailer.js'
 import { getConfig } from '../config/user.js'
 import { broadcast } from '../server/ws.js'
+import { logEvent } from '../utils/logger.js'
 
 const navigateTool = tool(
   'navigate',
@@ -44,8 +45,23 @@ const clickTool = tool(
       await page.locator(ref).first().click({ timeout: 10_000 })
       return { content: [{ type: 'text' as const, text: `Clicked: ${ref}` }] }
     } catch (err) {
+      const errorName = err instanceof Error ? err.constructor.name : 'Error'
+      const errorMsg = err instanceof Error ? err.message : String(err)
+      logEvent('tool_error', { tool: 'click', ref, errorName, errorMsg })
+
+      // Auto-snapshot to give the Agent context about the current page state
+      let snapshotText = ''
+      try {
+        const page = await getPage()
+        const url = page.url()
+        const raw = await page.locator('body').ariaSnapshot()
+        snapshotText = `\n\nCurrent page state (auto-snapshot):\nURL: ${url}\n${annotateAriaSnapshot(raw)}`
+      } catch {
+        // snapshot failure is non-fatal
+      }
+
       return {
-        content: [{ type: 'text' as const, text: `Click failed: ${String(err)}` }],
+        content: [{ type: 'text' as const, text: `Click failed [${errorName}]: ${errorMsg}\nSelector: ${ref}${snapshotText}` }],
         isError: true,
       }
     }
@@ -148,6 +164,7 @@ const requestPaymentConfirmationTool = tool(
 
     // 通知前端进入支付等待状态
     broadcast('payment_hold', { order_summary, amount })
+    logEvent('payment_hold', { order_summary, amount })
 
     // 发送 OTP 邮件
     try {
@@ -167,11 +184,13 @@ const requestPaymentConfirmationTool = tool(
         registerOtpWaiter(resolve, reject)
       })
       broadcast('payment_result', { ok: true })
+      logEvent('payment_result', { ok: true })
       return {
         content: [{ type: 'text' as const, text: 'Payment confirmed by user. You may proceed with the purchase.' }],
       }
     } catch (err) {
       broadcast('payment_result', { ok: false })
+      logEvent('payment_result', { ok: false })
       return {
         content: [{ type: 'text' as const, text: `Payment not confirmed: ${String(err)}. Do not proceed with purchase.` }],
         isError: true,
