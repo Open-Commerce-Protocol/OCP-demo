@@ -1,4 +1,5 @@
 import { query } from '@anthropic-ai/claude-agent-sdk'
+import { randomUUID } from 'node:crypto'
 import type WebSocket from 'ws'
 import { browserMcpServer } from './tools.js'
 
@@ -27,11 +28,16 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 
 请用中文与用户沟通，操作步骤要清晰简洁。`
 
-export async function runAgent(task: string, ws: WebSocket): Promise<void> {
+export async function runAgent(task: string, ws: WebSocket, sessionId: string | null): Promise<string> {
   // loadConfig() 已将 config.env 注入 process.env，直接透传给 SDK
   const env: Record<string, string> = Object.fromEntries(
     Object.entries(process.env).filter(([, v]) => v !== undefined) as [string, string][],
   )
+
+  const newId = sessionId ?? randomUUID()
+  const sessionOpts = sessionId
+    ? { resume: sessionId, persistSession: true as const }
+    : { sessionId: newId, persistSession: true as const }
 
   try {
     for await (const event of query({
@@ -52,7 +58,7 @@ export async function runAgent(task: string, ws: WebSocket): Promise<void> {
           browser: browserMcpServer,
         },
         env,
-        persistSession: false,
+        ...sessionOpts,
         maxTurns: 50,
       },
     })) {
@@ -92,4 +98,5 @@ export async function runAgent(task: string, ws: WebSocket): Promise<void> {
       ws.send(JSON.stringify({ type: 'agent_error', message }))
     }
   }
+  return newId
 }

@@ -4,6 +4,7 @@ import './style.css'
 const messagesEl = document.getElementById('messages')!
 const taskInput = document.getElementById('task-input') as HTMLInputElement
 const sendBtn = document.getElementById('send-btn') as HTMLButtonElement
+const newChatBtn = document.getElementById('new-chat-btn') as HTMLButtonElement
 const wsStatusEl = document.getElementById('ws-status')!
 const agentStatusEl = document.getElementById('agent-status')!
 
@@ -40,6 +41,7 @@ function setAgentRunning(running: boolean) {
   agentStatusEl.classList.toggle('hidden', !running)
   sendBtn.disabled = running
   taskInput.disabled = running
+  newChatBtn.disabled = running
 }
 
 // ---- WS status ----
@@ -228,6 +230,16 @@ taskInput.addEventListener('keydown', (e) => {
     e.preventDefault()
     sendTask()
   }
+})
+
+newChatBtn.addEventListener('click', async () => {
+  try {
+    await fetch('/chat/reset', { method: 'POST' })
+  } catch {
+    // ignore network errors
+  }
+  messagesEl.innerHTML = ''
+  appendSystem('已开始新对话')
 })
 
 // ---- Init ----

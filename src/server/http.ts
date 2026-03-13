@@ -17,6 +17,8 @@ const UI_DIR = inDist
   ? path.resolve(__dirname, '../../ui')
   : path.resolve(__dirname, '../../dist/ui')
 
+let currentSessionId: string | null = null
+
 export async function createServer() {
   const config = getConfig()
   const port = config.server_port ?? 3000
@@ -42,9 +44,16 @@ export async function createServer() {
       return reply.status(503).send({ error: 'No WebSocket connection' })
     }
     // 异步运行 agent，不等待完成
-    runAgent(task, ws as WebSocket).catch((err: Error) => {
+    runAgent(task, ws as WebSocket, currentSessionId).then((id) => {
+      currentSessionId = id
+    }).catch((err: Error) => {
       console.error('[agent error]', err)
     })
+    return reply.send({ ok: true })
+  })
+
+  fastify.post('/chat/reset', async (_req, reply) => {
+    currentSessionId = null
     return reply.send({ ok: true })
   })
 
