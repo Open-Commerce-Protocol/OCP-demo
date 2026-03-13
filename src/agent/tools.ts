@@ -40,29 +40,42 @@ const clickTool = tool(
   'Click on an element. Use the ref from snapshot output, e.g. role=button[name="Submit"] or a CSS selector.',
   { ref: z.string().describe('ARIA role selector from snapshot (e.g. role=button[name="XXXL"]) or a CSS selector') },
   async ({ ref }) => {
+    // Step 1: normal click
     try {
       const page = await getPage()
-      await page.locator(ref).first().click({ timeout: 10_000 })
+      await page.locator(ref).first().click({ timeout: 5_000 })
       return { content: [{ type: 'text' as const, text: `Clicked: ${ref}` }] }
-    } catch (err) {
-      const errorName = err instanceof Error ? err.constructor.name : 'Error'
-      const errorMsg = err instanceof Error ? err.message : String(err)
-      logEvent('tool_error', { tool: 'click', ref, errorName, errorMsg })
-
-      // Auto-snapshot to give the Agent context about the current page state
-      let snapshotText = ''
+    } catch {
+      // Step 2: scrollIntoView + force click (bypasses sticky header interception)
       try {
         const page = await getPage()
-        const url = page.url()
-        const raw = await page.locator('body').ariaSnapshot()
-        snapshotText = `\n\nCurrent page state (auto-snapshot):\nURL: ${url}\n${annotateAriaSnapshot(raw)}`
-      } catch {
-        // snapshot failure is non-fatal
-      }
+        const el = await page.locator(ref).first().elementHandle({ timeout: 3_000 })
+        if (el) {
+          await page.evaluate((e: Element) => e.scrollIntoView({ block: 'center' }), el)
+          await page.waitForTimeout(300)
+        }
+        await page.locator(ref).first().click({ force: true, timeout: 5_000 })
+        return { content: [{ type: 'text' as const, text: `Clicked (force): ${ref}` }] }
+      } catch (err2) {
+        const errorName = err2 instanceof Error ? err2.constructor.name : 'Error'
+        const errorMsg = err2 instanceof Error ? err2.message : String(err2)
+        logEvent('tool_error', { tool: 'click', ref, errorName, errorMsg })
 
-      return {
-        content: [{ type: 'text' as const, text: `Click failed [${errorName}]: ${errorMsg}\nSelector: ${ref}${snapshotText}` }],
-        isError: true,
+        // Auto-snapshot to give the Agent context about the current page state
+        let snapshotText = ''
+        try {
+          const page = await getPage()
+          const url = page.url()
+          const raw = await page.locator('body').ariaSnapshot()
+          snapshotText = `\n\nCurrent page state (auto-snapshot):\nURL: ${url}\n${annotateAriaSnapshot(raw)}`
+        } catch {
+          // snapshot failure is non-fatal
+        }
+
+        return {
+          content: [{ type: 'text' as const, text: `Click failed [${errorName}]: ${errorMsg}\nSelector: ${ref}${snapshotText}` }],
+          isError: true,
+        }
       }
     }
   },
