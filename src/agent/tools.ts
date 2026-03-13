@@ -56,9 +56,28 @@ const clickTool = tool(
         }
         await page.locator(ref).first().click({ force: true, timeout: 5_000 })
         return { content: [{ type: 'text' as const, text: `Clicked (force): ${ref}` }] }
-      } catch (err2) {
-        const errorName = err2 instanceof Error ? err2.constructor.name : 'Error'
-        const errorMsg = err2 instanceof Error ? err2.message : String(err2)
+      } catch {
+        // Step 3: JS evaluate click - bypasses viewport bounds (handles fixed/sticky buttons)
+        try {
+          const page3 = await getPage()
+          const count = await page3.locator(ref).count()
+          for (let i = 0; i < Math.min(count, 5); i++) {
+            try {
+              const h = await page3.locator(ref).nth(i).elementHandle({ timeout: 2_000 })
+              if (h) {
+                await page3.evaluate((el: Element) => (el as HTMLElement).click(), h)
+                await h.dispose()
+                return { content: [{ type: 'text' as const, text: `Clicked (js[${i}]): ${ref}` }] }
+              }
+            } catch { /* try next */ }
+          }
+        } catch { /* fall through to error */ }
+
+        // All steps failed - log and return error with auto-snapshot
+        let err3: unknown
+        try { /* capture last error context */ } catch (e) { err3 = e }
+        const errorName = err3 instanceof Error ? err3.constructor.name : 'ClickError'
+        const errorMsg = err3 instanceof Error ? err3.message : `All click strategies failed for: ${ref}`
         logEvent('tool_error', { tool: 'click', ref, errorName, errorMsg })
 
         // Auto-snapshot to give the Agent context about the current page state
@@ -73,7 +92,7 @@ const clickTool = tool(
         }
 
         return {
-          content: [{ type: 'text' as const, text: `Click failed [${errorName}]: ${errorMsg}\nSelector: ${ref}${snapshotText}` }],
+          content: [{ type: 'text' as const, text: `Click failed (all strategies): ${ref}${snapshotText}` }],
           isError: true,
         }
       }
