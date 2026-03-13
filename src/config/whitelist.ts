@@ -14,7 +14,7 @@ export function isUrlAllowed(url: string): boolean {
     return true
   }
 
-  let allowedDomains: string[] = []
+  let allowedDomains: string[]
   try {
     allowedDomains = getConfig().allowed_domains ?? []
   } catch {

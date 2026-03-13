@@ -97,6 +97,7 @@ const snapshotTool = tool(
         snapshotText = JSON.stringify(snapshot, null, 2)
       } else {
         // 回退：获取页面文本内容
+        // eslint-disable-next-line no-undef
         snapshotText = await page.evaluate(() => document.body.innerText).catch(() => '(no content)')
       }
 
