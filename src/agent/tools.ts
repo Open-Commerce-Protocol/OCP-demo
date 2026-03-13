@@ -231,7 +231,56 @@ const requestPaymentConfirmationTool = tool(
   },
 )
 
+const fillCardFieldTool = tool(
+  'fill_card_field',
+  'Fill a credit card field using stored payment info. Use during checkout when filling card number, expiry, CVV or cardholder name.',
+  {
+    field: z.enum(['number', 'expiry', 'cvv', 'name'])
+      .describe('Which card field to fill: number, expiry (MM/YY), cvv, or name (cardholder name)'),
+    ref: z.string().describe('CSS selector or ARIA role selector for the target input field'),
+  },
+  async ({ field, ref }) => {
+    const config = getConfig()
+    const card = config.payment?.card
+    if (!card?.[field]) {
+      return { content: [{ type: 'text' as const, text: `Card ${field} not configured. Ask user to set payment info in settings.` }], isError: true }
+    }
+    try {
+      const page = await getPage()
+      await page.locator(ref).first().fill(card[field], { timeout: 10_000 })
+      return { content: [{ type: 'text' as const, text: `Filled card ${field} into ${ref}` }] }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `fill_card_field failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
+const fillAddressFieldTool = tool(
+  'fill_address_field',
+  'Fill a shipping/billing address field using stored address info. Use during checkout when filling name, street, city, state, zip, country or phone.',
+  {
+    field: z.enum(['first_name', 'last_name', 'street', 'city', 'state', 'zip', 'country', 'phone'])
+      .describe('Which address field to fill'),
+    ref: z.string().describe('CSS selector or ARIA role selector for the target input field'),
+  },
+  async ({ field, ref }) => {
+    const config = getConfig()
+    const address = config.payment?.address
+    const value = address?.[field]
+    if (!value) {
+      return { content: [{ type: 'text' as const, text: `Address ${field} not configured. Ask user to set payment info in settings.` }], isError: true }
+    }
+    try {
+      const page = await getPage()
+      await page.locator(ref).first().fill(value, { timeout: 10_000 })
+      return { content: [{ type: 'text' as const, text: `Filled address ${field} into ${ref}` }] }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `fill_address_field failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
 export const browserMcpServer = createSdkMcpServer({
   name: 'browser',
-  tools: [navigateTool, clickTool, typeTool, snapshotTool, requestPaymentConfirmationTool],
+  tools: [navigateTool, clickTool, typeTool, snapshotTool, requestPaymentConfirmationTool, fillCardFieldTool, fillAddressFieldTool],
 })

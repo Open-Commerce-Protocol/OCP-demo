@@ -3,7 +3,8 @@ import { fileURLToPath } from 'node:url'
 import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fastifyWebSocket from '@fastify/websocket'
-import { getConfig } from '../config/user.js'
+import { getConfig, saveConfig } from '../config/user.js'
+import type { PaymentConfig } from '../config/user.js'
 import { verifyOtp } from '../payment/otp.js'
 import type WebSocket from 'ws'
 import { setupWs, getActiveSocket } from './ws.js'
@@ -64,6 +65,17 @@ export async function createServer() {
     }
     const ok = verifyOtp(code)
     return reply.send({ ok })
+  })
+
+  fastify.get('/config/payment', async (_req, reply) => {
+    const cfg = getConfig()
+    return reply.send({ payment: cfg.payment ?? {} })
+  })
+
+  fastify.post<{ Body: { payment: PaymentConfig } }>('/config/payment', async (req, reply) => {
+    const { payment } = req.body
+    saveConfig({ payment })
+    return reply.send({ ok: true })
   })
 
   fastify.get('/', async (_req, reply) => {

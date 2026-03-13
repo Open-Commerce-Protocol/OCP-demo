@@ -14,6 +14,10 @@
       <span class="text-gray-500 text-xs">AI 购物助手</span>
     </div>
     <div class="flex items-center gap-2">
+      <button id="settings-btn"
+        class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
+        ⚙ 设置
+      </button>
       <button id="new-chat-btn"
         class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
         新对话
@@ -26,6 +30,95 @@
   <main id="messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
     <div class="msg-system">AgentCart 已启动，请输入购物任务</div>
   </main>
+
+  <!-- Settings Card (hidden by default) -->
+  <div id="settings-card" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
+    <div class="bg-gray-900 border border-gray-700 rounded-lg p-6 w-[480px] space-y-5 max-h-[90vh] overflow-y-auto">
+      <h2 class="text-green-400 font-bold text-lg">⚙ 支付信息设置</h2>
+
+      <!-- 信用卡 -->
+      <section class="space-y-3">
+        <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">信用卡信息</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div class="col-span-2">
+            <label class="text-gray-500 text-xs block mb-1">卡号</label>
+            <input id="card-number" type="text" placeholder="4111 1111 1111 1111" maxlength="19"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">有效期 (MM/YY)</label>
+            <input id="card-expiry" type="text" placeholder="12/28" maxlength="5"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">CVV</label>
+            <input id="card-cvv" type="password" placeholder="123" maxlength="4"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div class="col-span-2">
+            <label class="text-gray-500 text-xs block mb-1">持卡人姓名</label>
+            <input id="card-name" type="text" placeholder="Zhang San"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+        </div>
+      </section>
+
+      <!-- 地址 -->
+      <section class="space-y-3">
+        <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">收货 / 账单地址</h3>
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">名</label>
+            <input id="addr-first-name" type="text" placeholder="San"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">姓</label>
+            <input id="addr-last-name" type="text" placeholder="Zhang"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div class="col-span-2">
+            <label class="text-gray-500 text-xs block mb-1">街道</label>
+            <input id="addr-street" type="text" placeholder="123 Main St"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">城市</label>
+            <input id="addr-city" type="text" placeholder="Beijing"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">州/省</label>
+            <input id="addr-state" type="text" placeholder="BJ"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">邮编</label>
+            <input id="addr-zip" type="text" placeholder="100000"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div>
+            <label class="text-gray-500 text-xs block mb-1">国家</label>
+            <input id="addr-country" type="text" placeholder="CN"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+          <div class="col-span-2">
+            <label class="text-gray-500 text-xs block mb-1">电话</label>
+            <input id="addr-phone" type="text" placeholder="+86 138 0000 0000"
+              class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
+          </div>
+        </div>
+      </section>
+
+      <div class="flex gap-3">
+        <button id="settings-save-btn"
+          class="flex-1 bg-green-600 hover:bg-green-500 text-white rounded py-2 font-bold transition-colors text-sm">保存</button>
+        <button id="settings-close-btn"
+          class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded py-2 transition-colors text-sm">关闭</button>
+      </div>
+      <p id="settings-msg" class="text-xs hidden"></p>
+    </div>
+  </div>
 
   <!-- OTP Card (hidden by default) -->
   <div id="otp-card" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">

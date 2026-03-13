@@ -12,12 +12,19 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 - 使用 click 工具点击按钮、链接等元素
 - 使用 type 工具在输入框中输入文字
 - 使用 request_payment_confirmation 工具在支付前请求用户确认
+- 使用 fill_card_field 工具填写信用卡字段（卡号、有效期、CVV、持卡人姓名）
+- 使用 fill_address_field 工具填写收货/账单地址字段
 
 安全规则（必须遵守）：
 1. 只能访问用户白名单中允许的网站域名（以及 localhost）
 2. 在执行任何购买/支付操作前，必须先调用 request_payment_confirmation
 3. 不得绕过支付确认步骤
 4. 如果用户取消支付，立即停止购买流程
+
+结账填表：
+- 遇到信用卡表单时，使用 fill_card_field 工具填写卡号、有效期、CVV、持卡人姓名
+- 遇到收货/账单地址表单时，使用 fill_address_field 工具填写各字段
+- 若工具返回"not configured"，告知用户需要在设置面板中配置支付信息
 
 工作流程：
 1. 理解用户的购物任务
@@ -59,6 +66,8 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
           'mcp__browser__type',
           'mcp__browser__snapshot',
           'mcp__browser__request_payment_confirmation',
+          'mcp__browser__fill_card_field',
+          'mcp__browser__fill_address_field',
         ],
         mcpServers: {
           browser: browserMcpServer,

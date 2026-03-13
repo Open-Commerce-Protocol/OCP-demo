@@ -5,8 +5,26 @@ const messagesEl = document.getElementById('messages')!
 const taskInput = document.getElementById('task-input') as HTMLInputElement
 const sendBtn = document.getElementById('send-btn') as HTMLButtonElement
 const newChatBtn = document.getElementById('new-chat-btn') as HTMLButtonElement
+const settingsBtn = document.getElementById('settings-btn') as HTMLButtonElement
 const wsStatusEl = document.getElementById('ws-status')!
 const agentStatusEl = document.getElementById('agent-status')!
+
+const settingsCard = document.getElementById('settings-card')!
+const settingsSaveBtn = document.getElementById('settings-save-btn') as HTMLButtonElement
+const settingsCloseBtn = document.getElementById('settings-close-btn') as HTMLButtonElement
+const settingsMsg = document.getElementById('settings-msg')!
+const cardNumber = document.getElementById('card-number') as HTMLInputElement
+const cardExpiry = document.getElementById('card-expiry') as HTMLInputElement
+const cardCvv = document.getElementById('card-cvv') as HTMLInputElement
+const cardName = document.getElementById('card-name') as HTMLInputElement
+const addrFirstName = document.getElementById('addr-first-name') as HTMLInputElement
+const addrLastName = document.getElementById('addr-last-name') as HTMLInputElement
+const addrStreet = document.getElementById('addr-street') as HTMLInputElement
+const addrCity = document.getElementById('addr-city') as HTMLInputElement
+const addrState = document.getElementById('addr-state') as HTMLInputElement
+const addrZip = document.getElementById('addr-zip') as HTMLInputElement
+const addrCountry = document.getElementById('addr-country') as HTMLInputElement
+const addrPhone = document.getElementById('addr-phone') as HTMLInputElement
 
 const otpCard = document.getElementById('otp-card')!
 const otpInput = document.getElementById('otp-input') as HTMLInputElement
@@ -241,6 +259,81 @@ newChatBtn.addEventListener('click', async () => {
   messagesEl.innerHTML = ''
   appendSystem('已开始新对话')
 })
+
+// ---- Settings modal ----
+type PaymentData = {
+  card?: { number?: string; expiry?: string; cvv?: string; name?: string }
+  address?: { first_name?: string; last_name?: string; street?: string; city?: string; state?: string; zip?: string; country?: string; phone?: string }
+}
+
+settingsBtn.addEventListener('click', async () => {
+  settingsMsg.classList.add('hidden')
+  try {
+    const res = await fetch('/config/payment')
+    const data = await res.json() as { payment: PaymentData }
+    const { card, address } = data.payment ?? {}
+    cardNumber.value = card?.number ?? ''
+    cardExpiry.value = card?.expiry ?? ''
+    cardCvv.value = card?.cvv ?? ''
+    cardName.value = card?.name ?? ''
+    addrFirstName.value = address?.first_name ?? ''
+    addrLastName.value = address?.last_name ?? ''
+    addrStreet.value = address?.street ?? ''
+    addrCity.value = address?.city ?? ''
+    addrState.value = address?.state ?? ''
+    addrZip.value = address?.zip ?? ''
+    addrCountry.value = address?.country ?? ''
+    addrPhone.value = address?.phone ?? ''
+  } catch {
+    // open modal even if fetch fails
+  }
+  settingsCard.classList.remove('hidden')
+})
+
+settingsSaveBtn.addEventListener('click', async () => {
+  settingsSaveBtn.disabled = true
+  settingsSaveBtn.textContent = '保存中...'
+  settingsMsg.classList.add('hidden')
+  try {
+    const body = {
+      payment: {
+        card: {
+          number: cardNumber.value.trim(),
+          expiry: cardExpiry.value.trim(),
+          cvv: cardCvv.value.trim(),
+          name: cardName.value.trim(),
+        },
+        address: {
+          first_name: addrFirstName.value.trim(),
+          last_name: addrLastName.value.trim(),
+          street: addrStreet.value.trim(),
+          city: addrCity.value.trim(),
+          state: addrState.value.trim(),
+          zip: addrZip.value.trim(),
+          country: addrCountry.value.trim(),
+          phone: addrPhone.value.trim(),
+        },
+      },
+    }
+    await fetch('/config/payment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    settingsMsg.textContent = '已保存'
+    settingsMsg.className = 'text-green-400 text-xs'
+    settingsMsg.classList.remove('hidden')
+  } catch {
+    settingsMsg.textContent = '保存失败，请重试'
+    settingsMsg.className = 'text-red-400 text-xs'
+    settingsMsg.classList.remove('hidden')
+  } finally {
+    settingsSaveBtn.disabled = false
+    settingsSaveBtn.textContent = '保存'
+  }
+})
+
+settingsCloseBtn.addEventListener('click', () => settingsCard.classList.add('hidden'))
 
 // ---- Init ----
 connectWs()
