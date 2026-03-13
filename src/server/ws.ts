@@ -1,30 +1,27 @@
 import type { FastifyInstance } from 'fastify'
-import type { SocketStream } from '@fastify/websocket'
 import type WebSocket from 'ws'
 
 let activeSocket: WebSocket | null = null
 
 export function setupWs(fastify: FastifyInstance): void {
-  fastify.get('/ws', { websocket: true }, (connection: SocketStream) => {
-    const ws = connection.socket
-
+  fastify.get('/ws', { websocket: true }, (socket: WebSocket) => {
     // 已有活跃连接时拒绝新连接
     if (activeSocket && activeSocket.readyState === activeSocket.OPEN) {
-      ws.close(4000, 'already_connected')
+      socket.close(4000, 'already_connected')
       return
     }
 
-    activeSocket = ws
+    activeSocket = socket
     broadcast('connected', { message: 'AgentCart connected' })
 
-    ws.on('close', () => {
-      if (activeSocket === ws) {
+    socket.on('close', () => {
+      if (activeSocket === socket) {
         activeSocket = null
       }
     })
 
-    ws.on('error', () => {
-      if (activeSocket === ws) {
+    socket.on('error', () => {
+      if (activeSocket === socket) {
         activeSocket = null
       }
     })
