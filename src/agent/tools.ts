@@ -36,8 +36,8 @@ const navigateTool = tool(
 
 const clickTool = tool(
   'click',
-  'Click on an element identified by a CSS selector or ARIA role selector',
-  { ref: z.string().describe('CSS selector or role selector (e.g. "button[name=Submit]", "role=button[name=Submit]")') },
+  'Click on an element. Use the ref from snapshot output, e.g. role=button[name="Submit"] or a CSS selector.',
+  { ref: z.string().describe('ARIA role selector from snapshot (e.g. role=button[name="XXXL"]) or a CSS selector') },
   async ({ ref }) => {
     try {
       const page = await getPage()
@@ -73,6 +73,30 @@ const typeTool = tool(
   },
 )
 
+const INTERACTIVE_ROLES = new Set([
+  'button', 'link', 'textbox', 'combobox', 'listbox', 'option',
+  'checkbox', 'radio', 'menuitem', 'tab', 'treeitem', 'spinbutton',
+  'searchbox', 'slider', 'switch',
+])
+
+// Annotate ARIA snapshot YAML lines with Playwright role selectors.
+// Input line example:  "  - button \"XXXL\""
+// Output line example: "  - button \"XXXL\" → ref: role=button[name=\"XXXL\"]"
+function annotateAriaSnapshot(yaml: string): string {
+  // Pattern: optional indent, dash, role, optional quoted name
+  const lineRe = /^(\s*-\s+)(\w[\w-]*)(?:\s+"((?:[^"\\]|\\.)*)")?(.*)$/
+  return yaml.split('\n').map(line => {
+    const m = lineRe.exec(line)
+    if (!m) return line
+    const [, prefix, role, name, rest] = m
+    if (INTERACTIVE_ROLES.has(role) && name !== undefined) {
+      const escapedName = name.replace(/"/g, '\\"')
+      return `${prefix}${role} "${name}"${rest} → ref: role=${role}[name="${escapedName}"]`
+    }
+    return line
+  }).join('\n')
+}
+
 const snapshotTool = tool(
   'snapshot',
   'Take an accessibility snapshot of the current page to understand its structure, content and interactive elements',
@@ -83,27 +107,13 @@ const snapshotTool = tool(
       const url = page.url()
       const title = await page.title()
 
-      // 尝试 _snapshotForAI（Playwright 扩展），回退到 accessibility.snapshot
-      let snapshotText: string
-      const pageAny = page as unknown as {
-        _snapshotForAI?: () => Promise<{ full: string }>
-        accessibility?: { snapshot: () => Promise<unknown> }
-      }
-      if (typeof pageAny._snapshotForAI === 'function') {
-        const result = await pageAny._snapshotForAI()
-        snapshotText = result.full
-      } else if (typeof pageAny.accessibility?.snapshot === 'function') {
-        const snapshot = await pageAny.accessibility.snapshot()
-        snapshotText = JSON.stringify(snapshot, null, 2)
-      } else {
-        // 回退：获取页面文本内容
-        snapshotText = await page.evaluate(() => document.body.innerText).catch(() => '(no content)')
-      }
+      const raw = await page.locator('body').ariaSnapshot()
+      const snapshotText = annotateAriaSnapshot(raw)
 
       return {
         content: [{
           type: 'text' as const,
-          text: `URL: ${url}\nTitle: ${title}\n\nAccessibility Snapshot:\n${snapshotText}`,
+          text: `URL: ${url}\nTitle: ${title}\n\nAccessibility Tree:\n${snapshotText}`,
         }],
       }
     } catch (err) {
