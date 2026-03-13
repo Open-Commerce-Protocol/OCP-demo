@@ -1,23 +1,18 @@
 // @ts-check
 import js from '@eslint/js'
-import tsPlugin from '@typescript-eslint/eslint-plugin'
-import tsParser from '@typescript-eslint/parser'
+import tseslint from 'typescript-eslint'
 import globals from 'globals'
 
-/** @type {import('eslint').Linter.Config[]} */
-export default [
+export default tseslint.config(
   {
     ignores: ['dist/**', 'node_modules/**'],
   },
 
-  // Backend TypeScript source (has tsconfig project)
+  // Backend TypeScript source
   {
     files: ['src/**/*.ts'],
-    plugins: {
-      '@typescript-eslint': tsPlugin,
-    },
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
-      parser: tsParser,
       parserOptions: {
         project: './tsconfig.json',
         ecmaVersion: 'latest',
@@ -28,21 +23,16 @@ export default [
       },
     },
     rules: {
-      ...js.configs.recommended.rules,
-      ...tsPlugin.configs.recommended.rules,
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
 
-  // Frontend TypeScript (Vite-managed, no separate tsconfig)
+  // Frontend TypeScript (Vite-managed)
   {
     files: ['ui-src/**/*.ts', 'ui-src/**/*.tsx'],
-    plugins: {
-      '@typescript-eslint': tsPlugin,
-    },
+    extends: [js.configs.recommended, ...tseslint.configs.recommended],
     languageOptions: {
-      parser: tsParser,
       parserOptions: {
         ecmaVersion: 'latest',
         sourceType: 'module',
@@ -52,10 +42,8 @@ export default [
       },
     },
     rules: {
-      ...js.configs.recommended.rules,
-      ...tsPlugin.configs.recommended.rules,
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/no-explicit-any': 'warn',
     },
   },
-]
+)
