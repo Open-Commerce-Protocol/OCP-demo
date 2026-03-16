@@ -102,3 +102,29 @@ export type OcpSessionUpdate = {
   selected_shipping_method?: string
   promo_code?: string
 }
+
+/** Product in the merchant's inventory */
+export type Product = {
+  id: number
+  name: string
+  sku: string
+  description: string | null
+  price: number
+  currency: string
+  stock_quantity: number
+  image_url: string | null
+  category: string | null
+}
+
+/** Query parameters for product search */
+export type OcpProductQuery = {
+  keyword?: string
+  category?: string
+  max_price?: number
+}
+
+/** Response for product list queries */
+export type OcpProductListResponse = {
+  products: Product[]
+  total_count: number
+}

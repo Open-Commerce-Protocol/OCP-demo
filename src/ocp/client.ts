@@ -4,6 +4,7 @@ import type {
   OcpCheckoutSession,
   OcpSessionUpdate,
   OcpDelegatedPaymentCredential,
+  OcpProductListResponse,
 } from './types.js'
 
 const DISCOVER_TIMEOUT = 5_000
@@ -41,6 +42,30 @@ export async function discoverOcp(domain: string): Promise<OcpProfile | null> {
     }
     return null
   }
+}
+
+/**
+ * Query products from an OCP merchant's inventory.
+ */
+export async function queryProducts(
+  baseUrl: string,
+  params?: { keyword?: string; category?: string; max_price?: number },
+): Promise<OcpProductListResponse> {
+  const searchParams = new URLSearchParams()
+  if (params?.keyword) searchParams.set('keyword', params.keyword)
+  if (params?.category) searchParams.set('category', params.category)
+  if (params?.max_price !== undefined) searchParams.set('max_price', String(params.max_price))
+
+  const qs = searchParams.toString()
+  const url = `${baseUrl}/products${qs ? `?${qs}` : ''}`
+  const res = await fetch(url, {
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT),
+  })
+  if (!res.ok) {
+    const text = await res.text().catch(() => '')
+    throw new Error(`OCP queryProducts failed (${res.status}): ${text}`)
+  }
+  return (await res.json()) as OcpProductListResponse
 }
 
 /**

@@ -8,10 +8,15 @@ import type {
   OcpDelegatedPaymentCredential,
   NegotiationState,
 } from './types.js'
+import { initDb, searchProducts, findProductByNameOrSku, deductStock, createOrder, getProducts } from './db.js'
+import type Database from 'better-sqlite3'
+
+type ResolvedItem = { product_id: number; quantity: number; unit_price: number }
 
 type StoredSession = {
   session: OcpCheckoutSession
   intent: OcpPurchaseIntent
+  resolved_items: ResolvedItem[]
 }
 
 const sessions = new Map<string, StoredSession>()
@@ -23,15 +28,64 @@ const profile: OcpProfile = {
   merchant_name: MERCHANT_NAME,
   services: [
     { type: 'checkout', url: '/ocp' },
+    { type: 'inventory', url: '/ocp/products' },
   ],
 }
 
+function buildStorefrontHtml(db: Database.Database, port: number): string {
+  const products = getProducts(db)
+  const rows = products.map(p => `
+    <div style="border:1px solid #ddd;border-radius:8px;padding:16px;width:220px;">
+      <h3 style="margin:0 0 8px">${p.name}</h3>
+      <p style="color:#666;font-size:13px;margin:4px 0">${p.description ?? ''}</p>
+      <p style="font-size:12px;color:#999">SKU: ${p.sku}</p>
+      <p style="font-weight:bold;font-size:18px;margin:8px 0">$${p.price.toFixed(2)} ${p.currency}</p>
+      <p style="color:${p.stock_quantity > 0 ? '#2a2' : '#c00'}">
+        ${p.stock_quantity > 0 ? `In stock (${p.stock_quantity})` : 'Out of stock'}
+      </p>
+      <span style="background:#eef;padding:2px 8px;border-radius:4px;font-size:12px">${p.category ?? ''}</span>
+    </div>
+  `).join('')
+
+  return `<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>${MERCHANT_NAME}</title></head>
+<body style="font-family:system-ui;max-width:1000px;margin:0 auto;padding:20px">
+  <h1>${MERCHANT_NAME}</h1>
+  <p>OCP-enabled mock store — <a href="/.well-known/ocp">Discovery</a> | <a href="/ocp/products">Products API</a></p>
+  <div style="display:flex;flex-wrap:wrap;gap:16px">${rows}</div>
+</body></html>`
+}
+
 export async function startMockOcpServer(port = 4000): Promise<void> {
+  const db = initDb()
   const app = Fastify({ logger: false })
+
+  // HTML storefront
+  app.get('/', async (_req, reply) => {
+    return reply.type('text/html').send(buildStorefrontHtml(db, port))
+  })
 
   // Discovery endpoint
   app.get('/.well-known/ocp', async (_req, reply) => {
     return reply.send(profile)
+  })
+
+  // Product list / search
+  app.get<{ Querystring: { keyword?: string; category?: string; max_price?: string } }>(
+    '/ocp/products',
+    async (req, reply) => {
+      const { keyword, category, max_price } = req.query
+      const maxPrice = max_price ? parseFloat(max_price) : undefined
+      const products = searchProducts(db, keyword, category, maxPrice)
+      return reply.send({ products, total_count: products.length })
+    },
+  )
+
+  // Single product detail
+  app.get<{ Params: { id: string } }>('/ocp/products/:id', async (req, reply) => {
+    const product = db.prepare('SELECT * FROM products WHERE id = ?').get(parseInt(req.params.id, 10))
+    if (!product) return reply.status(404).send({ error: 'Product not found' })
+    return reply.send(product)
   })
 
   // Create checkout session
@@ -40,10 +94,19 @@ export async function startMockOcpServer(port = 4000): Promise<void> {
     const id = randomUUID()
     const baseUrl = `http://localhost:${port}`
 
-    // Calculate total from items
+    // Resolve items: look up products by name/sku, fill in real prices
+    const resolvedItems: ResolvedItem[] = []
     let total = 0
     for (const item of intent.items ?? []) {
-      total += (item.unit_price ?? 0) * (item.quantity ?? 1)
+      const product = findProductByNameOrSku(db, item.sku ?? item.name)
+      if (!product) {
+        return reply.status(400).send({
+          error: `Product not found: "${item.sku ?? item.name}". Use GET /ocp/products to browse available products.`,
+        })
+      }
+      const qty = item.quantity ?? 1
+      resolvedItems.push({ product_id: product.id, quantity: qty, unit_price: product.price })
+      total += product.price * qty
     }
 
     const needsAddress = !intent.shipping_address
@@ -56,7 +119,7 @@ export async function startMockOcpServer(port = 4000): Promise<void> {
       required_fields: needsAddress ? ['shipping_address'] : [],
     }
 
-    sessions.set(id, { session, intent })
+    sessions.set(id, { session, intent, resolved_items: resolvedItems })
     return reply.status(201).send(session)
   })
 
@@ -82,7 +145,6 @@ export async function startMockOcpServer(port = 4000): Promise<void> {
       // Apply address update
       if (req.body.shipping_address) {
         stored.intent.shipping_address = req.body.shipping_address
-        // Remove shipping_address from required_fields
         session.required_fields = (session.required_fields ?? []).filter(
           f => f !== 'shipping_address',
         )
@@ -126,16 +188,38 @@ export async function startMockOcpServer(port = 4000): Promise<void> {
         return reply.status(400).send(session)
       }
 
+      // Deduct stock for all items
+      for (const item of stored.resolved_items) {
+        const ok = deductStock(db, item.product_id, item.quantity)
+        if (!ok) {
+          session.state = 'failed'
+          session.message = `Insufficient stock for product ID ${item.product_id}`
+          return reply.status(409).send(session)
+        }
+      }
+
+      // Record order
+      const dealId = `deal_${randomUUID().slice(0, 8)}`
+      createOrder(db, {
+        deal_id: dealId,
+        session_id: session.session_id,
+        total: session.total ?? 0,
+        currency: session.currency ?? 'USD',
+        shipping_address: stored.intent.shipping_address
+          ? JSON.stringify(stored.intent.shipping_address)
+          : undefined,
+        items: stored.resolved_items,
+      })
+
       session.state = 'completed'
-      session.deal_id = `deal_${randomUUID().slice(0, 8)}`
+      session.deal_id = dealId
       session.message = 'Order placed successfully'
 
       return reply.send(session)
     },
   )
 
-  // Escalation simulation: POST /ocp/checkout/:id/escalate
-  // Sets state to requires_escalation with a continue_url
+  // Escalation simulation
   app.post<{ Params: { id: string } }>(
     '/ocp/checkout/:id/escalate',
     async (req, reply) => {

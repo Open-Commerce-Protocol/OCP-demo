@@ -21,6 +21,7 @@
     "@anthropic-ai/claude-agent-sdk": "^0.2.74",
     "@fastify/static": "^9.0.0",
     "@fastify/websocket": "^11.0.0",
+    "better-sqlite3": "^12.8.0",
     "fastify": "^5.8.2",
     "nodemailer": "^8.0.2",
     "open": "^11.0.0",
@@ -31,15 +32,16 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@tailwindcss/vite": "^4.0.0",
+    "@types/better-sqlite3": "^7.6.13",
     "@types/node": "^22.0.0",
     "@types/nodemailer": "^7.0.11",
     "@types/ws": "^8.18.1",
-    "typescript-eslint": "^8.57.0",
     "eslint": "^10.0.3",
-"globals": "^17.4.0",
+    "globals": "^17.4.0",
     "tailwindcss": "^4.0.0",
     "tsx": "^4.0.0",
     "typescript": "^5.0.0",
+    "typescript-eslint": "^8.57.0",
     "vite": "^7.0.0"
   },
   "engines": {

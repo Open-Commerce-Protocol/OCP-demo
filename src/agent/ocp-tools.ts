@@ -2,6 +2,7 @@ import { tool, createSdkMcpServer } from '@anthropic-ai/claude-agent-sdk'
 import { z } from 'zod'
 import {
   discoverOcp,
+  queryProducts,
   createCheckoutSession,
   updateCheckoutSession,
   completeCheckout,
@@ -51,6 +52,45 @@ const ocpDiscoverTool = tool(
   },
 )
 
+const ocpQueryProductsTool = tool(
+  'ocp_query_products',
+  'Search products available at an OCP merchant. Returns product list with prices and stock.',
+  {
+    base_url: z.string().describe('The OCP base URL from ocp_discover (e.g. "http://localhost:4000/ocp")'),
+    keyword: z.string().optional().describe('Search keyword to match product name, description, or SKU'),
+    category: z.string().optional().describe('Filter by category (e.g. "clothing", "electronics", "accessories", "footwear")'),
+    max_price: z.number().optional().describe('Maximum price filter'),
+  },
+  async ({ base_url, keyword, category, max_price }) => {
+    logEvent('ocp_query_products', { base_url, keyword, category, max_price })
+    try {
+      const result = await queryProducts(base_url, { keyword, category, max_price })
+      if (result.products.length === 0) {
+        return {
+          content: [{
+            type: 'text' as const,
+            text: 'No products found matching your query.',
+          }],
+        }
+      }
+      const lines = result.products.map(p =>
+        `- ${p.name} (SKU: ${p.sku}) — $${p.price.toFixed(2)} ${p.currency} | Stock: ${p.stock_quantity} | Category: ${p.category ?? 'N/A'}`,
+      )
+      return {
+        content: [{
+          type: 'text' as const,
+          text: `Found ${result.total_count} product(s):\n${lines.join('\n')}`,
+        }],
+      }
+    } catch (err) {
+      return {
+        content: [{ type: 'text' as const, text: `OCP query products failed: ${String(err)}` }],
+        isError: true,
+      }
+    }
+  },
+)
+
 const ocpCreateCheckoutTool = tool(
   'ocp_create_checkout',
   'Create a new OCP checkout session with the merchant. Returns the session state including any required fields.',
@@ -89,27 +129,38 @@ const ocpCreateCheckoutTool = tool(
 
 const ocpUpdateCheckoutTool = tool(
   'ocp_update_checkout',
-  'Update an OCP checkout session, e.g. provide shipping address or select shipping method.',
+  'Update an OCP checkout session. Shipping address is automatically read from user config (same source as fill_address_field). Use this when session state is "incomplete" and requires shipping_address.',
   {
     session_url: z.string().describe('The session URL from ocp_create_checkout'),
-    shipping_address: z.object({
-      first_name: z.string().optional(),
-      last_name: z.string().optional(),
-      street: z.string(),
-      city: z.string(),
-      state: z.string().optional(),
-      zip: z.string(),
-      country: z.string(),
-      phone: z.string().optional(),
-    }).optional().describe('Shipping address to set'),
     selected_shipping_method: z.string().optional().describe('Shipping method ID to select'),
     promo_code: z.string().optional().describe('Promo/coupon code to apply'),
   },
-  async ({ session_url, shipping_address, selected_shipping_method, promo_code }) => {
+  async ({ session_url, selected_shipping_method, promo_code }) => {
     logEvent('ocp_update_checkout', { session_url })
     try {
+      const config = getConfig()
+      const addr = config.payment?.address
+      if (!addr?.street || !addr?.city || !addr?.zip || !addr?.country) {
+        return {
+          content: [{
+            type: 'text' as const,
+            text: 'Shipping address not configured. Ask user to set address info in settings.',
+          }],
+          isError: true,
+        }
+      }
+
       const session = await updateCheckoutSession(session_url, {
-        shipping_address,
+        shipping_address: {
+          first_name: addr.first_name,
+          last_name: addr.last_name,
+          street: addr.street,
+          city: addr.city,
+          state: addr.state,
+          zip: addr.zip,
+          country: addr.country,
+          phone: addr.phone,
+        },
         selected_shipping_method,
         promo_code,
       })
@@ -230,6 +281,7 @@ export const ocpMcpServer = createSdkMcpServer({
   name: 'ocp',
   tools: [
     ocpDiscoverTool,
+    ocpQueryProductsTool,
     ocpCreateCheckoutTool,
     ocpUpdateCheckoutTool,
     ocpCompleteCheckoutTool,
