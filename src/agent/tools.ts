@@ -266,9 +266,17 @@ const fillCardFieldTool = tool(
       const parts = ref.split('>>')
       const iframeSel = parts[0].trim()
       const inputSel = parts[1].trim()
+      // Try fill() then pressSequentially fallback (Shopify/Stripe need keyboard events)
       try {
-        await page.frameLocator(iframeSel).locator(inputSel).first().fill(value, { timeout: 5_000 })
-        return { content: [{ type: 'text' as const, text: `Filled card ${field} via frameLocator(${iframeSel}) >> ${inputSel}` }] }
+        const loc = page.frameLocator(iframeSel).locator(inputSel).first()
+        try {
+          await loc.fill(value, { timeout: 5_000 })
+          return { content: [{ type: 'text' as const, text: `Filled card ${field} via frameLocator(${iframeSel}) >> ${inputSel}` }] }
+        } catch { /* fall through to pressSequentially */ }
+        await loc.click({ timeout: 3_000 })
+        await loc.press('Control+a')
+        await loc.pressSequentially(value, { delay: 50 })
+        return { content: [{ type: 'text' as const, text: `Filled card ${field} (pressSequentially) via frameLocator(${iframeSel}) >> ${inputSel}` }] }
       } catch { /* fall through */ }
     }
 
@@ -280,8 +288,16 @@ const fillCardFieldTool = tool(
         try {
           const loc = frame.locator(sel).first()
           if (await loc.count() > 0) {
-            await loc.fill(value, { timeout: 5_000 })
-            return { content: [{ type: 'text' as const, text: `Filled card ${field} in frame "${frame.url()}" via ${sel}` }] }
+            // Try fill() first; Shopify/Stripe iframes may need pressSequentially
+            try {
+              await loc.fill(value, { timeout: 5_000 })
+              return { content: [{ type: 'text' as const, text: `Filled card ${field} in frame "${frame.url()}" via ${sel}` }] }
+            } catch { /* fall through to pressSequentially */ }
+            // Fallback: click to focus, select all, type key by key
+            await loc.click({ timeout: 3_000 })
+            await loc.press('Control+a')
+            await loc.pressSequentially(value, { delay: 50 })
+            return { content: [{ type: 'text' as const, text: `Filled card ${field} (pressSequentially) in frame "${frame.url()}" via ${sel}` }] }
           }
         } catch { continue }
       }
