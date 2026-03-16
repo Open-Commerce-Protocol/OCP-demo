@@ -113,7 +113,7 @@ export async function startMockOcpServer(port = 4000): Promise<void> {
 
       const credential = req.body
       // Basic validation
-      if (!credential.card_number || !credential.max_charge) {
+      if (!credential.card_number || credential.max_charge == null) {
         session.state = 'failed'
         session.message = 'Invalid payment credential'
         return reply.status(400).send(session)
