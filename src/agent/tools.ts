@@ -232,71 +232,94 @@ const requestPaymentConfirmationTool = tool(
 )
 
 const CARD_FIELD_SELECTORS: Record<string, string[]> = {
-  number:  ['input[name="number"]', 'input[autocomplete="cc-number"]', 'input[placeholder*="Card"]', 'input[placeholder*="card"]', 'input'],
-  expiry:  ['input[name="expiry"]', 'input[autocomplete="cc-exp"]', 'input[placeholder*="MM"]', 'input[placeholder*="expir"]', 'input'],
-  cvv:     ['input[name="verification_value"]', 'input[name="cvv"]', 'input[autocomplete="cc-csc"]', 'input[placeholder*="CVV"]', 'input[placeholder*="CVC"]', 'input[placeholder*="security"]', 'input'],
-  name:    ['input[name="name"]', 'input[autocomplete="cc-name"]', 'input[placeholder*="name"]', 'input[placeholder*="Name"]', 'input'],
+  number:       ['input[name="number"]', 'input[autocomplete="cc-number"]', 'input[placeholder*="Card"]', 'input[placeholder*="card"]', 'input'],
+  expiry:       ['input[name="expiry"]', 'input[autocomplete="cc-exp"]', 'input[placeholder*="MM"]', 'input[placeholder*="expir"]', 'input'],
+  expiry_month: ['input[name="expiry_month"]', 'input[autocomplete="cc-exp-month"]', 'select[autocomplete="cc-exp-month"]', 'input[placeholder*="MM"]', 'select[name*="month"]'],
+  expiry_year:  ['input[name="expiry_year"]', 'input[autocomplete="cc-exp-year"]', 'select[autocomplete="cc-exp-year"]', 'input[placeholder*="YY"]', 'select[name*="year"]'],
+  cvv:          ['input[name="verification_value"]', 'input[name="cvv"]', 'input[autocomplete="cc-csc"]', 'input[placeholder*="CVV"]', 'input[placeholder*="CVC"]', 'input[placeholder*="security"]', 'input'],
+  name:         ['input[name="name"]', 'input[autocomplete="cc-name"]', 'input[placeholder*="name"]', 'input[placeholder*="Name"]', 'input'],
 }
 
 const fillCardFieldTool = tool(
   'fill_card_field',
   'Fill a credit card field using stored payment info. Automatically handles Shopify and other payment iframes.',
   {
-    field: z.enum(['number', 'expiry', 'cvv', 'name'])
-      .describe('Which card field to fill: number, expiry (MM/YY), cvv, or name (cardholder name)'),
+    field: z.enum(['number', 'expiry', 'expiry_month', 'expiry_year', 'cvv', 'name'])
+      .describe('Which card field to fill: number, expiry (MM/YY combined), expiry_month (month only), expiry_year (year only), cvv, or name (cardholder name)'),
     ref: z.string().describe('CSS selector for the input, or "iframeSelector >> inputSelector" for iframe fields'),
   },
   async ({ field, ref }) => {
     const config = getConfig()
     const card = config.payment?.card
-    if (!card?.[field]) {
-      return { content: [{ type: 'text' as const, text: `Card ${field} not configured. Ask user to set payment info in settings.` }], isError: true }
+    // For expiry_month/expiry_year, the source field is 'expiry'
+    const sourceField = (field === 'expiry_month' || field === 'expiry_year') ? 'expiry' : field
+    if (!card?.[sourceField]) {
+      return { content: [{ type: 'text' as const, text: `Card ${sourceField} not configured. Ask user to set payment info in settings.` }], isError: true }
     }
-    const value = card[field]
+    let value: string
+    if (field === 'expiry_month') {
+      value = card.expiry.split('/')[0]?.trim() ?? ''
+    } else if (field === 'expiry_year') {
+      value = card.expiry.split('/')[1]?.trim() ?? ''
+    } else {
+      value = card[field]
+    }
+    logEvent('fill_card_field', { field, ref, valueLength: value.length })
     const page = await getPage()
 
     // Strategy 1: direct page locator (non-iframe fields)
     try {
+      logEvent('fill_card_field_strategy', { strategy: 1, field, ref, method: 'direct fill' })
       await page.locator(ref).first().fill(value, { timeout: 5_000 })
+      logEvent('fill_card_field_success', { strategy: 1, field, ref })
       return { content: [{ type: 'text' as const, text: `Filled card ${field} into ${ref}` }] }
-    } catch { /* fall through */ }
+    } catch { logEvent('fill_card_field_fallthrough', { strategy: 1, field, ref }) }
 
     // Strategy 2: frameLocator split on ">>"
     if (ref.includes('>>')) {
       const parts = ref.split('>>')
       const iframeSel = parts[0].trim()
       const inputSel = parts[1].trim()
+      logEvent('fill_card_field_strategy', { strategy: 2, field, iframeSel, inputSel })
       // Try fill() then pressSequentially fallback (Shopify/Stripe need keyboard events)
       try {
         const loc = page.frameLocator(iframeSel).locator(inputSel).first()
         try {
           await loc.fill(value, { timeout: 5_000 })
+          logEvent('fill_card_field_success', { strategy: 2, field, method: 'fill' })
           return { content: [{ type: 'text' as const, text: `Filled card ${field} via frameLocator(${iframeSel}) >> ${inputSel}` }] }
         } catch { /* fall through to pressSequentially */ }
         await loc.click({ timeout: 3_000 })
         await loc.press('Control+a')
         await loc.pressSequentially(value, { delay: 50 })
+        logEvent('fill_card_field_success', { strategy: 2, field, method: 'pressSequentially' })
         return { content: [{ type: 'text' as const, text: `Filled card ${field} (pressSequentially) via frameLocator(${iframeSel}) >> ${inputSel}` }] }
-      } catch { /* fall through */ }
+      } catch { logEvent('fill_card_field_fallthrough', { strategy: 2, field }) }
     }
 
     // Strategy 3: enumerate non-main frames with field heuristics
     const iframeFrames = page.frames().filter(f => f !== page.mainFrame())
     const selectors = CARD_FIELD_SELECTORS[field] ?? ['input']
+    const frameUrls = iframeFrames.map(f => f.url())
+    logEvent('fill_card_field_strategy', { strategy: 3, field, frameCount: iframeFrames.length, frameUrls })
     for (const frame of iframeFrames) {
       for (const sel of selectors) {
         try {
           const loc = frame.locator(sel).first()
-          if (await loc.count() > 0) {
+          const count = await loc.count()
+          logEvent('fill_card_field_probe', { strategy: 3, field, frameUrl: frame.url(), selector: sel, count })
+          if (count > 0) {
             // Try fill() first; Shopify/Stripe iframes may need pressSequentially
             try {
               await loc.fill(value, { timeout: 5_000 })
+              logEvent('fill_card_field_success', { strategy: 3, field, method: 'fill', frameUrl: frame.url(), selector: sel })
               return { content: [{ type: 'text' as const, text: `Filled card ${field} in frame "${frame.url()}" via ${sel}` }] }
             } catch { /* fall through to pressSequentially */ }
             // Fallback: click to focus, select all, type key by key
             await loc.click({ timeout: 3_000 })
             await loc.press('Control+a')
             await loc.pressSequentially(value, { delay: 50 })
+            logEvent('fill_card_field_success', { strategy: 3, field, method: 'pressSequentially', frameUrl: frame.url(), selector: sel })
             return { content: [{ type: 'text' as const, text: `Filled card ${field} (pressSequentially) in frame "${frame.url()}" via ${sel}` }] }
           }
         } catch { continue }
@@ -304,9 +327,10 @@ const fillCardFieldTool = tool(
     }
 
     // All strategies failed — return diagnostic info
-    const frameUrls = page.frames().map(f => f.url()).join(', ')
+    const allFrameUrls = page.frames().map(f => f.url()).join(', ')
+    logEvent('fill_card_field_failed', { field, ref, pageUrl: page.url(), frameUrls: allFrameUrls })
     return {
-      content: [{ type: 'text' as const, text: `fill_card_field failed for ${field}: all strategies exhausted. Page URL: ${page.url()}. Frames: [${frameUrls}]` }],
+      content: [{ type: 'text' as const, text: `fill_card_field failed for ${field}: all strategies exhausted. Page URL: ${page.url()}. Frames: [${allFrameUrls}]` }],
       isError: true,
     }
   },

@@ -27,6 +27,10 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 
 结账填表：
 - 遇到信用卡表单时，使用 fill_card_field 工具填写卡号、有效期、CVV、持卡人姓名
+- 有效期字段处理：
+  - 如果有效期是一个输入框（合并的 MM/YY），使用 field='expiry'
+  - 如果有效期是分开的月份和年份两个输入框/下拉框，分别使用 field='expiry_month' 和 field='expiry_year'
+  - 先用 snapshot 观察表单结构，判断是合并还是分离的有效期字段
 - 遇到收货/账单地址表单时，使用 fill_address_field 工具填写各字段
 - 若工具返回"not configured"，告知用户需要在设置面板中配置支付信息
 
