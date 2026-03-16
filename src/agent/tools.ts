@@ -231,13 +231,20 @@ const requestPaymentConfirmationTool = tool(
   },
 )
 
+const CARD_FIELD_SELECTORS: Record<string, string[]> = {
+  number:  ['input[name="number"]', 'input[autocomplete="cc-number"]', 'input[placeholder*="Card"]', 'input[placeholder*="card"]', 'input'],
+  expiry:  ['input[name="expiry"]', 'input[autocomplete="cc-exp"]', 'input[placeholder*="MM"]', 'input[placeholder*="expir"]', 'input'],
+  cvv:     ['input[name="verification_value"]', 'input[name="cvv"]', 'input[autocomplete="cc-csc"]', 'input[placeholder*="CVV"]', 'input[placeholder*="CVC"]', 'input[placeholder*="security"]', 'input'],
+  name:    ['input[name="name"]', 'input[autocomplete="cc-name"]', 'input[placeholder*="name"]', 'input[placeholder*="Name"]', 'input'],
+}
+
 const fillCardFieldTool = tool(
   'fill_card_field',
-  'Fill a credit card field using stored payment info. Use during checkout when filling card number, expiry, CVV or cardholder name.',
+  'Fill a credit card field using stored payment info. Automatically handles Shopify and other payment iframes.',
   {
     field: z.enum(['number', 'expiry', 'cvv', 'name'])
       .describe('Which card field to fill: number, expiry (MM/YY), cvv, or name (cardholder name)'),
-    ref: z.string().describe('CSS selector or ARIA role selector for the target input field'),
+    ref: z.string().describe('CSS selector for the input, or "iframeSelector >> inputSelector" for iframe fields'),
   },
   async ({ field, ref }) => {
     const config = getConfig()
@@ -245,12 +252,46 @@ const fillCardFieldTool = tool(
     if (!card?.[field]) {
       return { content: [{ type: 'text' as const, text: `Card ${field} not configured. Ask user to set payment info in settings.` }], isError: true }
     }
+    const value = card[field]
+    const page = await getPage()
+
+    // Strategy 1: direct page locator (non-iframe fields)
     try {
-      const page = await getPage()
-      await page.locator(ref).first().fill(card[field], { timeout: 10_000 })
+      await page.locator(ref).first().fill(value, { timeout: 5_000 })
       return { content: [{ type: 'text' as const, text: `Filled card ${field} into ${ref}` }] }
-    } catch (err) {
-      return { content: [{ type: 'text' as const, text: `fill_card_field failed: ${String(err)}` }], isError: true }
+    } catch { /* fall through */ }
+
+    // Strategy 2: frameLocator split on ">>"
+    if (ref.includes('>>')) {
+      const parts = ref.split('>>')
+      const iframeSel = parts[0].trim()
+      const inputSel = parts[1].trim()
+      try {
+        await page.frameLocator(iframeSel).locator(inputSel).first().fill(value, { timeout: 5_000 })
+        return { content: [{ type: 'text' as const, text: `Filled card ${field} via frameLocator(${iframeSel}) >> ${inputSel}` }] }
+      } catch { /* fall through */ }
+    }
+
+    // Strategy 3: enumerate non-main frames with field heuristics
+    const iframeFrames = page.frames().filter(f => f !== page.mainFrame())
+    const selectors = CARD_FIELD_SELECTORS[field] ?? ['input']
+    for (const frame of iframeFrames) {
+      for (const sel of selectors) {
+        try {
+          const loc = frame.locator(sel).first()
+          if (await loc.count() > 0) {
+            await loc.fill(value, { timeout: 5_000 })
+            return { content: [{ type: 'text' as const, text: `Filled card ${field} in frame "${frame.url()}" via ${sel}` }] }
+          }
+        } catch { continue }
+      }
+    }
+
+    // All strategies failed — return diagnostic info
+    const frameUrls = page.frames().map(f => f.url()).join(', ')
+    return {
+      content: [{ type: 'text' as const, text: `fill_card_field failed for ${field}: all strategies exhausted. Page URL: ${page.url()}. Frames: [${frameUrls}]` }],
+      isError: true,
     }
   },
 )
