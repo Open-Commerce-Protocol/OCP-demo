@@ -2,6 +2,7 @@ import { query } from '@anthropic-ai/claude-agent-sdk'
 import { randomUUID } from 'node:crypto'
 import type WebSocket from 'ws'
 import { browserMcpServer } from './tools.js'
+import { ocpMcpServer } from './ocp-tools.js'
 import { logEvent } from '../utils/logger.js'
 
 const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购物的 AI Agent。
@@ -47,6 +48,20 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 7. 在即将付款前，必须调用 request_payment_confirmation
 8. 等待用户确认后再继续
 
+OCP（开放商业协议）模式：
+- 在导航到商家网站前，先用 ocp_discover 探测商家域名是否支持 OCP
+- 如果支持 OCP：
+  1. 用 ocp_create_checkout 创建结账会话，传入商品信息
+  2. 根据会话状态推进：
+     - incomplete：会话缺少必填字段（如地址），用 ocp_update_checkout 补充（从 fill_address_field 同样的配置源读取地址）
+     - requires_escalation：需要浏览器介入，用 navigate 打开 continue_url，使用浏览器工具完成操作，然后用 ocp_check_status 确认状态
+     - ready_for_complete：准备支付，先调用 request_payment_confirmation 获取用户确认，再调用 ocp_complete_checkout
+     - completed：订单完成，告知用户 deal_id
+     - failed/cancelled：告知用户失败原因
+  3. 每步操作后检查返回的状态，按状态机推进
+- 如果不支持 OCP：回退到原有浏览器自动化流程（navigate → snapshot → 搜索 → 选购 → 结账）
+- 安全规则：OCP 结账同样必须先调用 request_payment_confirmation，未经确认不得调用 ocp_complete_checkout
+
 请用中文与用户沟通，操作步骤要清晰简洁。`
 
 export async function runAgent(task: string, ws: WebSocket, sessionId: string | null): Promise<string> {
@@ -80,9 +95,15 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
           'mcp__browser__request_payment_confirmation',
           'mcp__browser__fill_card_field',
           'mcp__browser__fill_address_field',
+          'mcp__ocp__ocp_discover',
+          'mcp__ocp__ocp_create_checkout',
+          'mcp__ocp__ocp_update_checkout',
+          'mcp__ocp__ocp_complete_checkout',
+          'mcp__ocp__ocp_check_status',
         ],
         mcpServers: {
           browser: browserMcpServer,
+          ocp: ocpMcpServer,
         },
         env,
         ...sessionOpts,

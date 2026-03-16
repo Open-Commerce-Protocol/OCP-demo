@@ -38,6 +38,11 @@ export type PaymentConfig = {
   address?: PaymentAddressConfig
 }
 
+export type OcpConfig = {
+  enabled?: boolean
+  mock_server_port?: number
+}
+
 export type AgentCartConfig = {
   env?: Record<string, string>
   email: string
@@ -48,6 +53,7 @@ export type AgentCartConfig = {
   cdp_port?: number
   server_port?: number
   payment?: PaymentConfig
+  ocp?: OcpConfig
 }
 
 let cached: AgentCartConfig | null = null
