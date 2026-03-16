@@ -32,7 +32,7 @@ const profile: OcpProfile = {
   ],
 }
 
-function buildStorefrontHtml(db: Database.Database, port: number): string {
+function buildStorefrontHtml(db: Database.Database, _port: number): string {
   const products = getProducts(db)
   const rows = products.map(p => `
     <div style="border:1px solid #ddd;border-radius:8px;padding:16px;width:220px;">
