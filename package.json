@@ -4,7 +4,9 @@
   "description": "Local AI shopping agent - npm globally installable",
   "type": "module",
   "bin": {
-    "agentcart": "dist/server/main.js"
+    "agentcart": "dist/server/main.js",
+    "agentcart-setup": "dist/server/setup.js",
+    "agentcart-doctor": "dist/server/doctor.js"
   },
   "files": [
     "dist/"

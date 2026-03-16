@@ -11,6 +11,10 @@ const SYSTEM_PROMPT = `你是 AgentCart，一个专门帮助用户在网上购�
 - 使用 snapshot 工具查看页面内容和可交互元素
 - 使用 click 工具点击按钮、链接等元素
 - 使用 type 工具在输入框中输入文字
+- 使用 scroll 工具上下滚动页面（加载更多内容、触发懒加载）
+- 使用 select_option 工具选择下拉框（<select>）中的选项，如省份、国家、配送方式
+- 使用 wait_for 工具等待元素出现或页面加载完成（type: selector/load/networkidle）
+- 使用 screenshot 工具截取当前页面截图，方便自我检查或让用户查看页面状态
 - 使用 request_payment_confirmation 工具在支付前请求用户确认
 - 使用 fill_card_field 工具填写信用卡字段（卡号、有效期、CVV、持卡人姓名）
 - 使用 fill_address_field 工具填写收货/账单地址字段
@@ -65,6 +69,10 @@ export async function runAgent(task: string, ws: WebSocket, sessionId: string | 
           'mcp__browser__click',
           'mcp__browser__type',
           'mcp__browser__snapshot',
+          'mcp__browser__scroll',
+          'mcp__browser__select_option',
+          'mcp__browser__wait_for',
+          'mcp__browser__screenshot',
           'mcp__browser__request_payment_confirmation',
           'mcp__browser__fill_card_field',
           'mcp__browser__fill_address_field',

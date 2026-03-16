@@ -4,7 +4,7 @@ import Fastify from 'fastify'
 import fastifyStatic from '@fastify/static'
 import fastifyWebSocket from '@fastify/websocket'
 import { getConfig, saveConfig } from '../config/user.js'
-import type { PaymentConfig } from '../config/user.js'
+import type { PaymentConfig, SmtpConfig } from '../config/user.js'
 import { verifyOtp } from '../payment/otp.js'
 import type WebSocket from 'ws'
 import { setupWs, getActiveSocket } from './ws.js'
@@ -75,6 +75,40 @@ export async function createServer() {
   fastify.post<{ Body: { payment: PaymentConfig } }>('/config/payment', async (req, reply) => {
     const { payment } = req.body
     saveConfig({ payment })
+    return reply.send({ ok: true })
+  })
+
+  fastify.get('/config/domains', async (_req, reply) => {
+    const cfg = getConfig()
+    return reply.send({ allowed_domains: cfg.allowed_domains ?? [] })
+  })
+
+  fastify.post<{ Body: { allowed_domains: string[] } }>('/config/domains', async (req, reply) => {
+    const { allowed_domains } = req.body
+    saveConfig({ allowed_domains })
+    return reply.send({ ok: true })
+  })
+
+  type EmailBody = {
+    email: string
+    email_provider: 'resend' | 'smtp'
+    resend_api_key?: string
+    smtp?: SmtpConfig
+  }
+
+  fastify.get('/config/email', async (_req, reply) => {
+    const cfg = getConfig()
+    return reply.send({
+      email: cfg.email ?? '',
+      email_provider: cfg.email_provider ?? 'resend',
+      resend_api_key: cfg.resend_api_key ?? '',
+      smtp: cfg.smtp ?? {},
+    })
+  })
+
+  fastify.post<{ Body: EmailBody }>('/config/email', async (req, reply) => {
+    const { email, email_provider, resend_api_key, smtp } = req.body
+    saveConfig({ email, email_provider, resend_api_key, smtp })
     return reply.send({ ok: true })
   })
 

@@ -280,7 +280,92 @@ const fillAddressFieldTool = tool(
   },
 )
 
+const scrollTool = tool(
+  'scroll',
+  'Scroll the page up or down to reveal more content or trigger lazy loading',
+  {
+    direction: z.enum(['up', 'down']).describe('Scroll direction'),
+    amount: z.number().optional().describe('Pixels to scroll (default 500)'),
+  },
+  async ({ direction, amount = 500 }) => {
+    try {
+      const page = await getPage()
+      const delta = direction === 'down' ? amount : -amount
+      await page.evaluate((y: number) => window.scrollBy(0, y), delta)
+      return { content: [{ type: 'text' as const, text: `Scrolled ${direction} by ${amount}px` }] }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Scroll failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
+const selectOptionTool = tool(
+  'select_option',
+  'Select an option in a <select> dropdown element (e.g. province, country, shipping method)',
+  {
+    ref: z.string().describe('CSS selector or ARIA role selector for the <select> element'),
+    value: z.string().describe('Option value or visible label text to select'),
+  },
+  async ({ ref, value }) => {
+    try {
+      const page = await getPage()
+      await page.locator(ref).first().selectOption(value, { timeout: 10_000 })
+      return { content: [{ type: 'text' as const, text: `Selected "${value}" in ${ref}` }] }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `select_option failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
+const waitForTool = tool(
+  'wait_for',
+  'Wait for a CSS selector to appear, or for the page to finish loading / network to be idle',
+  {
+    type: z.enum(['selector', 'load', 'networkidle']).describe(
+      'selector: wait for a CSS selector; load: wait for page load event; networkidle: wait for no network requests',
+    ),
+    value: z.string().optional().describe('CSS selector (required when type=selector)'),
+  },
+  async ({ type, value }) => {
+    try {
+      const page = await getPage()
+      if (type === 'selector') {
+        if (!value) return { content: [{ type: 'text' as const, text: 'wait_for selector: value is required' }], isError: true }
+        await page.waitForSelector(value, { timeout: 15_000 })
+        return { content: [{ type: 'text' as const, text: `Selector "${value}" appeared` }] }
+      } else {
+        await page.waitForLoadState(type, { timeout: 15_000 })
+        return { content: [{ type: 'text' as const, text: `Page reached state: ${type}` }] }
+      }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `wait_for failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
+const screenshotTool = tool(
+  'screenshot',
+  'Take a JPEG screenshot of the current viewport. Use this to visually verify the page state or show the user what is on screen.',
+  {},
+  async () => {
+    try {
+      const page = await getPage()
+      const buffer = await page.screenshot({ type: 'jpeg', quality: 70 })
+      const base64 = buffer.toString('base64')
+      const dataUrl = `data:image/jpeg;base64,${base64}`
+      broadcast('screenshot', { dataUrl })
+      return { content: [{ type: 'text' as const, text: `Screenshot taken (${buffer.length} bytes). Image has been sent to the UI.` }] }
+    } catch (err) {
+      return { content: [{ type: 'text' as const, text: `Screenshot failed: ${String(err)}` }], isError: true }
+    }
+  },
+)
+
 export const browserMcpServer = createSdkMcpServer({
   name: 'browser',
-  tools: [navigateTool, clickTool, typeTool, snapshotTool, requestPaymentConfirmationTool, fillCardFieldTool, fillAddressFieldTool],
+  tools: [
+    navigateTool, clickTool, typeTool, snapshotTool,
+    scrollTool, selectOptionTool, waitForTool, screenshotTool,
+    requestPaymentConfirmationTool, fillCardFieldTool, fillAddressFieldTool,
+  ],
 })
