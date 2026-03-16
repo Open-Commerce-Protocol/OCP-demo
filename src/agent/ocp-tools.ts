@@ -26,7 +26,7 @@ const ocpDiscoverTool = tool(
         return {
           content: [{
             type: 'text' as const,
-            text: `Domain "${domain}" does not support OCP. Use browser automation instead.`,
+            text: `Domain "${domain}" does not support native OCP. Switching to browser transport for OCP flow.`,
           }],
         }
       }
