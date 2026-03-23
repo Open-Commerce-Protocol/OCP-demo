@@ -15,6 +15,34 @@ export type SmtpConfig = {
   pass: string
 }
 
+export type PaymentCardConfig = {
+  number: string
+  expiry: string
+  cvv: string
+  name: string
+}
+
+export type PaymentAddressConfig = {
+  first_name: string
+  last_name: string
+  street: string
+  city: string
+  state: string
+  zip: string
+  country: string
+  phone?: string
+}
+
+export type PaymentConfig = {
+  card?: PaymentCardConfig
+  address?: PaymentAddressConfig
+}
+
+export type OcpConfig = {
+  enabled?: boolean
+  mock_server_port?: number
+}
+
 export type AgentCartConfig = {
   env?: Record<string, string>
   email: string
@@ -24,6 +52,8 @@ export type AgentCartConfig = {
   allowed_domains?: string[]
   cdp_port?: number
   server_port?: number
+  payment?: PaymentConfig
+  ocp?: OcpConfig
 }
 
 let cached: AgentCartConfig | null = null
