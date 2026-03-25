@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="zh" class="dark">
+<html lang="en" class="dark">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -11,54 +11,53 @@
   <header class="flex items-center justify-between px-4 py-3 border-b border-gray-800 bg-gray-950 shrink-0">
     <div class="flex items-center gap-2">
       <span class="text-green-400 text-lg font-bold">▶ AgentCart</span>
-      <span class="text-gray-500 text-xs">AI 购物助手</span>
+      <span class="text-gray-500 text-xs">AI Shopping Assistant</span>
     </div>
     <div class="flex items-center gap-2">
       <button id="settings-btn"
         class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
-        ⚙ 设置
+        ⚙ Settings
       </button>
       <button id="new-chat-btn"
         class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-400 hover:bg-gray-700 transition-colors">
-        新对话
+        New Chat
       </button>
-      <span id="ws-status" class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-500">● 未连接</span>
+      <span id="ws-status" class="text-xs px-2 py-1 rounded bg-gray-800 text-gray-500">● Disconnected</span>
     </div>
   </header>
 
   <!-- Messages -->
   <main id="messages" class="flex-1 overflow-y-auto px-4 py-4 flex flex-col gap-3">
-    <div class="msg-system">AgentCart 已启动，请输入购物任务</div>
+    <div class="msg-system">AgentCart is ready. Enter a shopping task.</div>
   </main>
 
   <!-- Settings Card (hidden by default) -->
   <div id="settings-card" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
     <div class="bg-gray-900 border border-gray-700 rounded-lg p-6 w-[520px] space-y-4 max-h-[90vh] overflow-y-auto">
-      <h2 class="text-green-400 font-bold text-lg">⚙ 设置</h2>
+      <h2 class="text-green-400 font-bold text-lg">⚙ Settings</h2>
 
       <!-- Tabs -->
       <div class="flex gap-1 border-b border-gray-700 pb-0">
         <button data-tab="payment" id="tab-payment"
-          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-green-500 text-green-400">支付信息</button>
+          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-green-500 text-green-400">Payment</button>
         <button data-tab="domains" id="tab-domains"
-          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-transparent text-gray-500 hover:text-gray-300">域名白名单</button>
+          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-transparent text-gray-500 hover:text-gray-300">Allowed Domains</button>
         <button data-tab="email" id="tab-email"
-          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-transparent text-gray-500 hover:text-gray-300">邮件配置</button>
+          class="settings-tab text-xs px-3 py-1.5 rounded-t border-b-2 border-transparent text-gray-500 hover:text-gray-300">Email</button>
       </div>
 
       <!-- Tab: Payment -->
       <div id="tab-panel-payment" class="space-y-4">
-        <!-- 信用卡 -->
         <section class="space-y-3">
-          <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">信用卡信息</h3>
+          <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">Credit Card</h3>
           <div class="grid grid-cols-2 gap-3">
             <div class="col-span-2">
-              <label class="text-gray-500 text-xs block mb-1">卡号</label>
+              <label class="text-gray-500 text-xs block mb-1">Card Number</label>
               <input id="card-number" type="text" placeholder="4111 1111 1111 1111" maxlength="19"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">有效期 (MM/YY)</label>
+              <label class="text-gray-500 text-xs block mb-1">Expiry (MM/YY)</label>
               <input id="card-expiry" type="text" placeholder="12/28" maxlength="5"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
@@ -68,53 +67,52 @@
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div class="col-span-2">
-              <label class="text-gray-500 text-xs block mb-1">持卡人姓名</label>
+              <label class="text-gray-500 text-xs block mb-1">Cardholder Name</label>
               <input id="card-name" type="text" placeholder="Zhang San"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
           </div>
         </section>
-        <!-- 地址 -->
         <section class="space-y-3">
-          <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">收货 / 账单地址</h3>
+          <h3 class="text-gray-300 font-semibold text-sm border-b border-gray-700 pb-1">Shipping / Billing Address</h3>
           <div class="grid grid-cols-2 gap-3">
             <div>
-              <label class="text-gray-500 text-xs block mb-1">名</label>
+              <label class="text-gray-500 text-xs block mb-1">First Name</label>
               <input id="addr-first-name" type="text" placeholder="San"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">姓</label>
+              <label class="text-gray-500 text-xs block mb-1">Last Name</label>
               <input id="addr-last-name" type="text" placeholder="Zhang"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div class="col-span-2">
-              <label class="text-gray-500 text-xs block mb-1">街道</label>
+              <label class="text-gray-500 text-xs block mb-1">Street</label>
               <input id="addr-street" type="text" placeholder="123 Main St"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">城市</label>
+              <label class="text-gray-500 text-xs block mb-1">City</label>
               <input id="addr-city" type="text" placeholder="Beijing"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">州/省</label>
+              <label class="text-gray-500 text-xs block mb-1">State / Province</label>
               <input id="addr-state" type="text" placeholder="BJ"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">邮编</label>
+              <label class="text-gray-500 text-xs block mb-1">Zip Code</label>
               <input id="addr-zip" type="text" placeholder="100000"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">国家</label>
+              <label class="text-gray-500 text-xs block mb-1">Country</label>
               <input id="addr-country" type="text" placeholder="CN"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div class="col-span-2">
-              <label class="text-gray-500 text-xs block mb-1">电话</label>
+              <label class="text-gray-500 text-xs block mb-1">Phone</label>
               <input id="addr-phone" type="text" placeholder="+86 138 0000 0000"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
@@ -124,20 +122,20 @@
 
       <!-- Tab: Domains -->
       <div id="tab-panel-domains" class="hidden space-y-3">
-        <p class="text-gray-500 text-xs">Agent 只能访问白名单中的域名（localhost 始终允许）。每行一个域名，例如 jd.com</p>
-        <textarea id="domains-input" rows="8" placeholder="jd.com&#10;taobao.com&#10;amazon.com"
+        <p class="text-gray-500 text-xs">Agent can only access whitelisted domains (localhost is always allowed). One domain per line, e.g. amazon.com</p>
+        <textarea id="domains-input" rows="8" placeholder="amazon.com&#10;shopify.com&#10;ebay.com"
           class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500 font-mono resize-none"></textarea>
       </div>
 
       <!-- Tab: Email -->
       <div id="tab-panel-email" class="hidden space-y-3">
         <div>
-          <label class="text-gray-500 text-xs block mb-1">收件邮箱（接收 OTP 验证码）</label>
+          <label class="text-gray-500 text-xs block mb-1">Email Address (receives OTP codes)</label>
           <input id="email-address" type="email" placeholder="you@example.com"
             class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
         </div>
         <div>
-          <label class="text-gray-500 text-xs block mb-1">邮件发送方式</label>
+          <label class="text-gray-500 text-xs block mb-1">Email Provider</label>
           <select id="email-provider"
             class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 focus:outline-none focus:border-green-500">
             <option value="resend">Resend</option>
@@ -166,12 +164,12 @@
               <label class="text-gray-400 text-xs">TLS/SSL</label>
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">用户名</label>
+              <label class="text-gray-500 text-xs block mb-1">Username</label>
               <input id="smtp-user" type="text" placeholder="user@example.com"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
             <div>
-              <label class="text-gray-500 text-xs block mb-1">密码</label>
+              <label class="text-gray-500 text-xs block mb-1">Password</label>
               <input id="smtp-pass" type="password" placeholder="password"
                 class="w-full bg-gray-800 border border-gray-600 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-600 focus:outline-none focus:border-green-500" />
             </div>
@@ -181,9 +179,9 @@
 
       <div class="flex gap-3 pt-1">
         <button id="settings-save-btn"
-          class="flex-1 bg-green-600 hover:bg-green-500 text-white rounded py-2 font-bold transition-colors text-sm">保存</button>
+          class="flex-1 bg-green-600 hover:bg-green-500 text-white rounded py-2 font-bold transition-colors text-sm">Save</button>
         <button id="settings-close-btn"
-          class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded py-2 transition-colors text-sm">关闭</button>
+          class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded py-2 transition-colors text-sm">Close</button>
       </div>
       <p id="settings-msg" class="text-xs hidden"></p>
     </div>
@@ -192,9 +190,9 @@
   <!-- OTP Card (hidden by default) -->
   <div id="otp-card" class="hidden fixed inset-0 bg-black/70 flex items-center justify-center z-50">
     <div class="bg-gray-900 border border-gray-700 rounded-lg p-6 w-96 space-y-4">
-      <h2 class="text-green-400 font-bold text-lg">⚠ 支付确认</h2>
+      <h2 class="text-green-400 font-bold text-lg">⚠ Payment Confirmation</h2>
       <div id="otp-order-summary" class="text-gray-300 text-sm bg-gray-800 rounded p-3 space-y-1"></div>
-      <p class="text-gray-400 text-sm">验证码已发送到您的邮箱，请输入 6 位验证码确认支付：</p>
+      <p class="text-gray-400 text-sm">A verification code has been sent to your email. Enter the 6-digit code to confirm payment:</p>
       <input
         id="otp-input"
         type="text"
@@ -208,11 +206,11 @@
         <button
           id="otp-confirm-btn"
           class="flex-1 bg-green-600 hover:bg-green-500 text-white rounded py-2 font-bold transition-colors"
-        >确认支付</button>
+        >Confirm Payment</button>
         <button
           id="otp-cancel-btn"
           class="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-300 rounded py-2 transition-colors"
-        >取消</button>
+        >Cancel</button>
       </div>
       <p id="otp-error" class="text-red-400 text-xs hidden"></p>
     </div>
@@ -221,21 +219,21 @@
   <!-- Input -->
   <footer class="px-4 py-3 border-t border-gray-800 bg-gray-950 shrink-0">
     <div id="agent-status" class="flex items-center gap-3 text-xs text-gray-500 mb-2 hidden">
-      <span class="animate-pulse">● Agent 运行中...</span>
+      <span class="animate-pulse">● Agent running...</span>
       <button id="cancel-btn"
-        class="px-2 py-0.5 rounded bg-red-900 text-red-400 hover:bg-red-800 transition-colors">取消</button>
+        class="px-2 py-0.5 rounded bg-red-900 text-red-400 hover:bg-red-800 transition-colors">Cancel</button>
     </div>
     <div class="flex gap-2">
       <input
         id="task-input"
         type="text"
-        placeholder="输入购物任务，例如：帮我在京东搜索 AirPods Pro"
+        placeholder="Enter a shopping task, e.g. Search for AirPods Pro on Amazon"
         class="flex-1 bg-gray-800 border border-gray-700 rounded px-3 py-2 text-sm text-gray-100 placeholder-gray-500 focus:outline-none focus:border-green-600"
       />
       <button
         id="send-btn"
         class="bg-green-600 hover:bg-green-500 disabled:bg-gray-700 disabled:text-gray-500 text-white px-4 py-2 rounded font-bold text-sm transition-colors"
-      >发送</button>
+      >Send</button>
     </div>
   </footer>
 

@@ -65,7 +65,7 @@ export function loadConfig(): AgentCartConfig {
   const raw = fs.readFileSync(CONFIG_FILE, 'utf-8')
   const config = JSON.parse(raw) as AgentCartConfig
 
-  // 将 env 块注入 process.env，使其全局生效（包括 SDK 内部读取）
+  // Inject env block into process.env so it takes effect globally (including SDK internals)
   if (config.env) {
     for (const [key, value] of Object.entries(config.env)) {
       process.env[key] = value

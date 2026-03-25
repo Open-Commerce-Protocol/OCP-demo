@@ -96,7 +96,7 @@ function setAgentRunning(running: boolean) {
 
 // ---- WS status ----
 function setWsStatus(connected: boolean) {
-  wsStatusEl.textContent = connected ? '● 已连接' : '● 未连接'
+  wsStatusEl.textContent = connected ? '● Connected' : '● Disconnected'
   wsStatusEl.className = `text-xs px-2 py-1 rounded ${connected ? 'bg-green-900 text-green-400' : 'bg-gray-800 text-gray-500'}`
 }
 
@@ -137,7 +137,7 @@ function handleServerMessage(msg: Record<string, unknown>) {
   const type = msg.type as string
 
   if (type === 'connected') {
-    appendSystem('WebSocket 已连接')
+    appendSystem('WebSocket connected')
     return
   }
 
@@ -165,13 +165,13 @@ function handleServerMessage(msg: Record<string, unknown>) {
 
   if (type === 'agent_done') {
     setAgentRunning(false)
-    appendSystem('Agent 完成')
+    appendSystem('Agent finished')
     return
   }
 
   if (type === 'agent_error') {
     setAgentRunning(false)
-    appendError(`Agent 错误: ${msg.message ?? '未知错误'}`)
+    appendError(`Agent error: ${msg.message ?? 'Unknown error'}`)
     return
   }
 
@@ -186,7 +186,7 @@ function handleServerMessage(msg: Record<string, unknown>) {
   if (type === 'payment_result') {
     hideOtpCard()
     const ok = msg.ok as boolean
-    appendSystem(ok ? '✓ 支付已确认' : '✗ 支付已取消')
+    appendSystem(ok ? '✓ Payment confirmed' : '✗ Payment cancelled')
     return
   }
 }
@@ -194,8 +194,8 @@ function handleServerMessage(msg: Record<string, unknown>) {
 // ---- OTP card ----
 function showOtpCard(orderSummary: string, amount: string) {
   otpOrderSummary.innerHTML = `
-    <div><span class="text-gray-500">订单：</span>${escapeHtml(orderSummary)}</div>
-    <div><span class="text-gray-500">金额：</span><span class="text-yellow-400 font-bold">${escapeHtml(amount)}</span></div>
+    <div><span class="text-gray-500">Order: </span>${escapeHtml(orderSummary)}</div>
+    <div><span class="text-gray-500">Amount: </span><span class="text-yellow-400 font-bold">${escapeHtml(amount)}</span></div>
   `
   otpInput.value = ''
   otpError.classList.add('hidden')
@@ -215,13 +215,13 @@ function escapeHtml(s: string): string {
 otpConfirmBtn.addEventListener('click', async () => {
   const code = otpInput.value.trim()
   if (!/^\d{6}$/.test(code)) {
-    otpError.textContent = '请输入 6 位数字验证码'
+    otpError.textContent = 'Please enter a 6-digit verification code'
     otpError.classList.remove('hidden')
     return
   }
   otpError.classList.add('hidden')
   otpConfirmBtn.disabled = true
-  otpConfirmBtn.textContent = '确认中...'
+  otpConfirmBtn.textContent = 'Confirming...'
 
   try {
     const res = await fetch('/otp/confirm', {
@@ -233,15 +233,15 @@ otpConfirmBtn.addEventListener('click', async () => {
     if (data.ok) {
       hideOtpCard()
     } else {
-      otpError.textContent = data.error ?? '验证码错误'
+      otpError.textContent = data.error ?? 'Invalid verification code'
       otpError.classList.remove('hidden')
     }
   } catch {
-    otpError.textContent = '网络错误，请重试'
+    otpError.textContent = 'Network error, please try again'
     otpError.classList.remove('hidden')
   } finally {
     otpConfirmBtn.disabled = false
-    otpConfirmBtn.textContent = '确认支付'
+    otpConfirmBtn.textContent = 'Confirm Payment'
   }
 })
 
@@ -262,7 +262,7 @@ cancelBtn.addEventListener('click', async () => {
     // ignore
   }
   setAgentRunning(false)
-  appendSystem('Agent 已取消')
+  appendSystem('Agent cancelled')
 })
 
 // ---- Send task ----
@@ -282,11 +282,11 @@ async function sendTask() {
     })
     if (!res.ok) {
       const data = await res.json() as { error?: string }
-      appendError(`发送失败: ${data.error ?? res.statusText}`)
+      appendError(`Send failed: ${data.error ?? res.statusText}`)
       setAgentRunning(false)
     }
   } catch (err) {
-    appendError(`网络错误: ${String(err)}`)
+    appendError(`Network error: ${String(err)}`)
     setAgentRunning(false)
   }
 }
@@ -306,7 +306,7 @@ newChatBtn.addEventListener('click', async () => {
     // ignore network errors
   }
   messagesEl.innerHTML = ''
-  appendSystem('已开始新对话')
+  appendSystem('New conversation started')
 })
 
 // ---- Settings tabs ----
@@ -408,7 +408,7 @@ settingsBtn.addEventListener('click', async () => {
 
 settingsSaveBtn.addEventListener('click', async () => {
   settingsSaveBtn.disabled = true
-  settingsSaveBtn.textContent = '保存中...'
+  settingsSaveBtn.textContent = 'Saving...'
   settingsMsg.classList.add('hidden')
 
   try {
@@ -466,16 +466,16 @@ settingsSaveBtn.addEventListener('click', async () => {
         body: JSON.stringify(body),
       })
     }
-    settingsMsg.textContent = '已保存'
+    settingsMsg.textContent = 'Saved'
     settingsMsg.className = 'text-green-400 text-xs'
     settingsMsg.classList.remove('hidden')
   } catch {
-    settingsMsg.textContent = '保存失败，请重试'
+    settingsMsg.textContent = 'Save failed, please try again'
     settingsMsg.className = 'text-red-400 text-xs'
     settingsMsg.classList.remove('hidden')
   } finally {
     settingsSaveBtn.disabled = false
-    settingsSaveBtn.textContent = '保存'
+    settingsSaveBtn.textContent = 'Save'
   }
 })
 

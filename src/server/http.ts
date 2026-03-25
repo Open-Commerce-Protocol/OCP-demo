@@ -44,7 +44,7 @@ export async function createServer() {
     if (!ws) {
       return reply.status(503).send({ error: 'No WebSocket connection' })
     }
-    // 异步运行 agent，不等待完成
+    // Run agent asynchronously, don't wait for completion
     runAgent(task, ws as WebSocket, currentSessionId).then((id) => {
       currentSessionId = id
     }).catch((err: Error) => {

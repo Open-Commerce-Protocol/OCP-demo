@@ -6,7 +6,7 @@ import { disconnectAll } from './browser/session.js'
 import { createServer } from './server/http.js'
 import type { FastifyInstance } from 'fastify'
 
-// ANSI 颜色
+// ANSI colors
 const red = (s: string) => `\x1b[31m${s}\x1b[0m`
 const yellow = (s: string) => `\x1b[33m${s}\x1b[0m`
 const green = (s: string) => `\x1b[32m${s}\x1b[0m`
@@ -17,7 +17,7 @@ let server: FastifyInstance | null = null
 async function bootstrap() {
   console.log(bold('\n▶ AgentCart starting...\n'))
 
-  // 1. 加载配置（ApiKeyMissingError / EmailConfigMissingError 检查）
+  // 1. Load config (checks for ApiKeyMissingError / EmailConfigMissingError)
   let config
   try {
     config = loadConfig()
@@ -38,7 +38,7 @@ async function bootstrap() {
 
   console.log(green('✓') + ' Config loaded')
 
-  // 2. 确保 Chrome 可用
+  // 2. Ensure Chrome is available
   try {
     await ensureChrome()
   } catch (err) {
@@ -55,17 +55,17 @@ async function bootstrap() {
     throw err
   }
 
-  // 3. 启动 Fastify 服务器
+  // 3. Start Fastify server
   server = await createServer()
 
   const port = config.server_port ?? 3000
 
-  // 4. 打开浏览器 UI
+  // 4. Open browser UI
   try {
     const { default: open } = await import('open')
     await open(`http://localhost:${port}`)
   } catch {
-    // 打开失败不影响功能
+    // Failure to open browser does not affect functionality
   }
 
   console.log(bold(green('\n✓ AgentCart is ready!')))
@@ -91,7 +91,7 @@ async function shutdown(signal: string) {
 process.on('SIGINT', () => shutdown('SIGINT'))
 process.on('SIGTERM', () => shutdown('SIGTERM'))
 
-// 顶层错误处理
+// Top-level error handling
 bootstrap().catch((err) => {
   console.error(red('\n✗ Unexpected error:'), err)
   if (err instanceof EmailConfigMissingError) {
