@@ -141,3 +141,4 @@ vite.config.ts.timestamp-*
 
 .claude/worktrees/
 settings.local.json
+.omc
