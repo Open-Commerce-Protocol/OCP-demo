@@ -5,7 +5,7 @@ let activeSocket: WebSocket | null = null
 
 export function setupWs(fastify: FastifyInstance): void {
   fastify.get('/ws', { websocket: true }, (socket: WebSocket) => {
-    // 已有活跃连接时拒绝新连接
+    // Reject new connection if there is already an active one
     if (activeSocket && activeSocket.readyState === activeSocket.OPEN) {
       socket.close(4000, 'already_connected')
       return

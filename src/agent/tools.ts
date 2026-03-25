@@ -191,18 +191,18 @@ const requestPaymentConfirmationTool = tool(
       }
     }
 
-    // 生成 OTP
+    // Generate OTP
     const otp = generateOtp()
 
-    // 通知前端进入支付等待状态
+    // Notify frontend to enter payment waiting state
     broadcast('payment_hold', { order_summary, amount })
     logEvent('payment_hold', { order_summary, amount })
 
-    // 发送 OTP 邮件
+    // Send OTP email
     try {
       await sendOtpEmail(otp, config.email, order_summary, amount)
     } catch (err) {
-      broadcast('agent_error', { message: `邮件发送失败: ${String(err)}` })
+      broadcast('agent_error', { message: `Failed to send email: ${String(err)}` })
       cancelOtp()
       return {
         content: [{ type: 'text' as const, text: `Failed to send OTP email: ${String(err)}. Payment cancelled.` }],
@@ -210,7 +210,7 @@ const requestPaymentConfirmationTool = tool(
       }
     }
 
-    // 等待用户确认（Promise 由 verifyOtp 或 cancelOtp 解决）
+    // Wait for user confirmation (Promise resolved by verifyOtp or cancelOtp)
     try {
       await new Promise<string>((resolve, reject) => {
         registerOtpWaiter(resolve, reject)

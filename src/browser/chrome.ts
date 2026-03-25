@@ -7,7 +7,7 @@ import { ChromeNotFoundError } from '../errors.js'
 const POLL_MS = 200
 const READY_TIMEOUT_MS = 15_000
 
-// 检测是否在 WSL2 中运行
+// Detect if running inside WSL2
 export function isWsl(): boolean {
   try {
     return process.platform === 'linux' &&
@@ -15,7 +15,7 @@ export function isWsl(): boolean {
   } catch { return false }
 }
 
-// 从 /etc/resolv.conf 获取 Windows 宿主机 IP
+// Get Windows host IP from /etc/resolv.conf
 export function getWindowsHostIp(): string | null {
   try {
     const resolv = fs.readFileSync('/etc/resolv.conf', 'utf8')
@@ -23,7 +23,7 @@ export function getWindowsHostIp(): string | null {
   } catch { return null }
 }
 
-// 将 Linux 路径转换为 Windows 路径（仅在 WSL 下有效）
+// Convert Linux path to Windows path (only works under WSL)
 function toWinPath(linuxPath: string): string {
   try {
     return execSync(`wslpath -w "${linuxPath}"`).toString().trim()
@@ -32,7 +32,7 @@ function toWinPath(linuxPath: string): string {
   }
 }
 
-// 获取正确的 CDP base URL（WSL 下用宿主 IP，否则用 127.0.0.1）
+// Get the correct CDP base URL (use host IP under WSL, otherwise 127.0.0.1)
 export function getCdpBaseUrl(port = 9222): string {
   if (isWsl()) {
     const ip = getWindowsHostIp()
@@ -95,7 +95,7 @@ export function findChromeExecutable(): string | null {
 }
 
 export async function ensureChrome(): Promise<void> {
-  // 已可达 → 直接返回
+  // Already reachable → return directly
   const config0 = (() => { try { return getConfig() } catch { return null } })()
   const cdpPort0 = config0?.cdp_port ?? 9222
   const cdpUrl0 = getCdpBaseUrl(cdpPort0)
@@ -115,7 +115,7 @@ export async function ensureChrome(): Promise<void> {
   const cdpPort = config.cdp_port ?? 9222
   const userDataDirLinux = path.join(AGENTCART_HOME, 'chrome-profile')
   fs.mkdirSync(userDataDirLinux, { recursive: true })
-  // WSL 下 chrome.exe 是 Windows 进程，必须传 Windows 路径
+  // Under WSL, chrome.exe is a Windows process and requires Windows paths
   const userDataDir = isWsl() ? toWinPath(userDataDirLinux) : userDataDirLinux
 
   const args = [
@@ -137,7 +137,7 @@ export async function ensureChrome(): Promise<void> {
   console.log('\x1b[33m→\x1b[0m Launching Chrome...')
   spawn(exe, args, { stdio: 'ignore', detached: true }).unref()
 
-  // 轮询等待 CDP 就绪
+  // Poll until CDP is ready
   const cdpUrl = getCdpBaseUrl(cdpPort)
   const deadline = Date.now() + READY_TIMEOUT_MS
   while (Date.now() < deadline) {

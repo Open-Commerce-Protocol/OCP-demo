@@ -9,7 +9,7 @@ type OtpEntry = {
 const pending = new Map<'current', OtpEntry>()
 
 export function generateOtp(): string {
-  // 先清除旧的 OTP
+  // Clear any existing OTP first
   const old = pending.get('current')
   if (old) {
     old.reject(new Error('OTP replaced by new request'))
@@ -17,7 +17,7 @@ export function generateOtp(): string {
   }
 
   const code = String(Math.floor(100000 + Math.random() * 900000))
-  // 占位 entry，resolve/reject 由 registerOtpWaiter 设置
+  // Placeholder entry; resolve/reject will be set by registerOtpWaiter
   pending.set('current', {
     code,
     expiresAt: Date.now() + 5 * 60 * 1000,

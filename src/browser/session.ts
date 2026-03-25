@@ -52,7 +52,7 @@ export async function getPage(): Promise<Page> {
     return pages[0]!
   }
 
-  // 没有打开的页面 → 创建新页面
+  // No open pages → create a new page
   const context = browser.contexts()[0] ?? await browser.newContext()
   const page = await context.newPage()
   return page

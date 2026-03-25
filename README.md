@@ -1,144 +1,144 @@
 # AgentCart
 
-AI 购物助手 —— 通过自然语言对话，自动完成网上购物全流程。
+AI Shopping Assistant — complete online shopping workflows through natural language conversation.
 
-AgentCart 是一个本地运行的单进程应用，基于 [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk) 驱动 AI Agent，通过 Playwright CDP 控制 Chrome 浏览器完成商品搜索、下单、支付等操作，并支持 OCP（开放商业协议）原生传输。
+AgentCart is a locally-run single-process application powered by the [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk). It drives an AI Agent that controls Chrome via Playwright CDP to perform product search, ordering, payment, and more. It also supports native OCP (Open Commerce Protocol) transport.
 
-## 功能特性
+## Features
 
-- **自然语言购物**：用中文描述你想买什么，Agent 自动完成搜索、选品、下单
-- **OCP 协议支持**：自动探测商家是否支持 OCP 原生协议，优先使用结构化 API 交易
-- **浏览器自动化**：对不支持 OCP 的商家，通过 Playwright 操控 Chrome 完成全流程
-- **支付安全确认**：每次支付前通过 OTP 邮件验证，确保用户明确授权
-- **实时状态推送**：WebSocket 实时展示 Agent 操作进度、截图和工具调用
-- **域名白名单**：仅允许访问用户配置的域名，防止 Agent 越权
-- **Web 设置面板**：在聊天界面直接管理支付信息、域名白名单和邮件配置
+- **Natural Language Shopping**: Describe what you want to buy, and the Agent automatically searches, selects, and places orders
+- **OCP Protocol Support**: Automatically detects whether a merchant supports the OCP native protocol, preferring structured API transactions
+- **Browser Automation**: For merchants without OCP support, uses Playwright to control Chrome for the full shopping flow
+- **Secure Payment Confirmation**: OTP email verification before every payment, ensuring explicit user authorization
+- **Real-time Status Updates**: WebSocket live display of Agent progress, screenshots, and tool invocations
+- **Domain Whitelist**: Only allows access to user-configured domains, preventing unauthorized Agent navigation
+- **Web Settings Panel**: Manage payment info, domain whitelist, and email configuration directly from the chat interface
 
-## 快速开始
+## Quick Start
 
-### 前置条件
+### Prerequisites
 
 - Node.js >= 18
-- Google Chrome 浏览器
+- Google Chrome browser
 - [Anthropic API Key](https://console.anthropic.com/)
 
-### 安装
+### Installation
 
 ```bash
 npm install -g @deeplumen/agentcart
 ```
 
-### 配置
+### Configuration
 
-运行交互式配置向导：
+Run the interactive setup wizard:
 
 ```bash
 agentcart-setup
 ```
 
-向导会引导你配置：
+The wizard will guide you through configuring:
 - Anthropic API Key
-- 邮箱及邮件发送方式（Resend 或 SMTP）
-- 支付卡片和地址信息
-- 允许访问的域名
+- Email address and sending method (Resend or SMTP)
+- Payment card and address information
+- Allowed domains
 
-配置文件保存在 `~/.agentcart/config.json`。
+Configuration is saved to `~/.agentcart/config.json`.
 
-### 运行
+### Running
 
 ```bash
 agentcart
 ```
 
-启动后自动打开浏览器访问 `http://localhost:3000`，即可开始对话购物。
+After launch, a browser automatically opens to `http://localhost:3000`, where you can start shopping via conversation.
 
-### 诊断
+### Diagnostics
 
-如果遇到问题，运行诊断工具检查环境：
+If you encounter issues, run the diagnostic tool to check your environment:
 
 ```bash
 agentcart-doctor
 ```
 
-## 开发
+## Development
 
 ```bash
-# 克隆仓库
+# Clone the repository
 git clone https://github.com/hwy-deeplumen/agentcart-ai-assistant.git
 cd agentcart-ai-assistant
 npm install
 
-# 开发运行（需先完成 agentcart-setup 配置）
+# Development run (requires agentcart-setup configuration first)
 npm run dev
 
-# 前端热重载（代理 API 到 localhost:3000）
+# Frontend hot reload (proxies API to localhost:3000)
 npm run dev:ui
 
-# 构建
+# Build
 npm run build
 ```
 
-### 构建产物
+### Build Output
 
-- `tsc` → `dist/server/`（后端）
-- `vite build` → `dist/ui/`（前端）
+- `tsc` → `dist/server/` (backend)
+- `vite build` → `dist/ui/` (frontend)
 
-## 架构
+## Architecture
 
 ```
-用户 → Chat UI (localhost:3000) → POST /chat
+User → Chat UI (localhost:3000) → POST /chat
                                       ↓
                                agent/loop.ts (Claude Agent SDK)
                                       ↓
                     ┌─────────────────┼─────────────────┐
                     ↓                                   ↓
-             OCP 原生传输                          浏览器传输
+             OCP Native Transport                Browser Transport
           (ocp-tools.ts)                      (tools.ts → Playwright CDP)
                     ↓                                   ↓
-             商家 OCP API                    Chrome (127.0.0.1:9222)
+             Merchant OCP API                Chrome (127.0.0.1:9222)
                     ↓                                   ↓
                     └─────────────────┬─────────────────┘
                                       ↓
-                        支付确认：payment/otp.ts + mailer.ts
-                        WebSocket 推送 → Chat UI 实时更新
+                        Payment Confirmation: payment/otp.ts + mailer.ts
+                        WebSocket Push → Chat UI Real-time Updates
 ```
 
-### 核心模块
+### Core Modules
 
-| 模块 | 职责 |
-|------|------|
-| `src/main.ts` | 进程入口：加载配置 → 启动 Chrome → 启动 Fastify → 打开浏览器 |
-| `src/agent/loop.ts` | Claude Agent SDK `query()` 驱动工具循环，事件广播到 WebSocket |
-| `src/agent/tools.ts` | 浏览器 MCP 工具：navigate、click、type、snapshot、scroll 等 |
-| `src/agent/ocp-tools.ts` | OCP 原生工具：discover、query_products、create_checkout 等 |
-| `src/browser/chrome.ts` | 探测/启动 Chrome（CDP 端口 9222） |
-| `src/browser/session.ts` | Playwright CDP 连接管理 |
-| `src/server/http.ts` | Fastify 路由：`/chat`、`/otp/confirm`、`/ws`、`/config/*` |
-| `src/server/ws.ts` | WebSocket 管理与事件广播 |
-| `src/payment/otp.ts` | OTP 生成与验证（6 位、5 分钟 TTL） |
-| `src/payment/mailer.ts` | OTP 邮件发送（Resend / SMTP） |
-| `src/config/user.ts` | 用户配置读写（`~/.agentcart/config.json`） |
-| `src/config/whitelist.ts` | 域名白名单校验 |
+| Module | Responsibility |
+|--------|---------------|
+| `src/main.ts` | Entry point: load config → launch Chrome → start Fastify → open browser |
+| `src/agent/loop.ts` | Claude Agent SDK `query()` drives the tool loop, broadcasting events to WebSocket |
+| `src/agent/tools.ts` | Browser MCP tools: navigate, click, type, snapshot, scroll, etc. |
+| `src/agent/ocp-tools.ts` | OCP native tools: discover, query_products, create_checkout, etc. |
+| `src/browser/chrome.ts` | Detect/launch Chrome (CDP port 9222) |
+| `src/browser/session.ts` | Playwright CDP connection management |
+| `src/server/http.ts` | Fastify routes: `/chat`, `/otp/confirm`, `/ws`, `/config/*` |
+| `src/server/ws.ts` | WebSocket management and event broadcasting |
+| `src/payment/otp.ts` | OTP generation and verification (6-digit, 5-minute TTL) |
+| `src/payment/mailer.ts` | OTP email delivery (Resend / SMTP) |
+| `src/config/user.ts` | User configuration read/write (`~/.agentcart/config.json`) |
+| `src/config/whitelist.ts` | Domain whitelist validation |
 
-### OCP 三阶段流程
+### OCP Three-Phase Flow
 
-AgentCart 遵循 OCP（开放商业协议）框架处理每次购物任务：
+AgentCart follows the OCP (Open Commerce Protocol) framework for each shopping task:
 
-1. **发现（Discovery）**：调用 `ocp_discover` 探测商家是否支持 OCP 原生协议
-2. **意向（Intention）**：搜索商品、展示结果、确认用户选择
-3. **成交（Deal）**：填写地址和支付信息、用户确认后完成订单
+1. **Discovery**: Calls `ocp_discover` to detect whether a merchant supports the OCP native protocol
+2. **Intention**: Searches for products, displays results, and confirms user selection
+3. **Deal**: Fills in address and payment information, completes the order after user confirmation
 
-## 配置说明
+## Configuration
 
-`~/.agentcart/config.json` 结构：
+`~/.agentcart/config.json` structure:
 
 ```jsonc
 {
   "env": { "ANTHROPIC_API_KEY": "sk-ant-..." },
   "email": "you@example.com",
-  "email_provider": "resend",       // "resend" 或 "smtp"
-  "resend_api_key": "re_...",       // 使用 Resend 时
-  "smtp": {                          // 使用 SMTP 时
+  "email_provider": "resend",       // "resend" or "smtp"
+  "resend_api_key": "re_...",       // When using Resend
+  "smtp": {                          // When using SMTP
     "host": "smtp.example.com",
     "port": 587,
     "secure": false,
@@ -147,18 +147,18 @@ AgentCart 遵循 OCP（开放商业协议）框架处理每次购物任务：
   },
   "allowed_domains": ["amazon.com", "shopify.com"],
   "payment": {
-    "card": { /* 卡片信息 */ },
-    "address": { /* 地址信息 */ }
+    "card": { /* Card information */ },
+    "address": { /* Address information */ }
   },
-  "cdp_port": 9222,                 // Chrome CDP 端口，默认 9222
-  "server_port": 3000               // 服务端口，默认 3000
+  "cdp_port": 9222,                 // Chrome CDP port, default 9222
+  "server_port": 3000               // Server port, default 3000
 }
 ```
 
-## 技术栈
+## Tech Stack
 
-- **AI Agent**：[Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk) + Claude Opus 4.6
-- **后端**：[Fastify](https://fastify.dev/) + TypeScript
-- **前端**：Vanilla TS + [Tailwind CSS](https://tailwindcss.com/) + [Vite](https://vite.dev/)
-- **浏览器自动化**：[Playwright](https://playwright.dev/)（CDP 模式）
-- **邮件**：[Resend](https://resend.com/) / [Nodemailer](https://nodemailer.com/)
+- **AI Agent**: [Claude Agent SDK](https://github.com/anthropics/claude-agent-sdk) + Claude Opus 4.6
+- **Backend**: [Fastify](https://fastify.dev/) + TypeScript
+- **Frontend**: Vanilla TS + [Tailwind CSS](https://tailwindcss.com/) + [Vite](https://vite.dev/)
+- **Browser Automation**: [Playwright](https://playwright.dev/) (CDP mode)
+- **Email**: [Resend](https://resend.com/) / [Nodemailer](https://nodemailer.com/)
